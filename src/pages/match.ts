@@ -1,16 +1,22 @@
+import { courtWidth, courtHeight } from '../components/projection'
 import Phaser from 'phaser'
 import { controls } from '../components/controls'
 import { court } from '../components/court'
 import { scoreboard } from '../components/scoreboard'
 import { showCareer } from './career'
+import { mainMenu } from './home'
 import { loadEngine } from '../game/engine'
-import { openCareer } from '../game/storage'
+import { openProfiles, type Profile } from '../game/storage'
+import { playerPicker } from '../components/profiles'
+import { courtAudio } from '../game/audio'
 
 export async function play() {
-  const [step, store] = await Promise.all([loadEngine(), openCareer()])
+  const [step, store] = await Promise.all([loadEngine(), openProfiles()])
   const canvas = document.querySelector('canvas')!
+  const audio = courtAudio(document.querySelector<HTMLInputElement>('#sound')!)
   const dialog = document.querySelector('dialog')!
-  let frame = step({ Start: true, Career: store.career })
+  let player: Profile
+  let frame = step({ Start: true })
 
   const input = controls(canvas, dialog, pause, () => frame.Target)
   let autoHit = input.read().AutoHit
@@ -19,8 +25,9 @@ export async function play() {
     showCareer(dialog, frame, store.available)
   }
   function start(mode: number, practice: boolean, resetRatings = false) {
+    audio.enable()
     input.reset()
-    frame = step({ Start: true, Mode: mode, Practice: practice, ResetRatings: resetRatings })
+    frame = step({ Start: true, Career: player.career, Mode: mode, Practice: practice, ResetRatings: resetRatings })
     scoreboard(frame, autoHit)
   }
   document.querySelector<HTMLButtonElement>('#pause')!.onclick = pause
@@ -28,9 +35,9 @@ export async function play() {
   dialog.querySelector('article')!.onclick = e => {
     if (!(e.target instanceof HTMLButtonElement)) return
     if (e.target.id === 'resetRatings') {
-      if (!confirm('Reset singles and doubles to unrated and restart the match? Wins, losses and best rallies will stay.')) return
+      if (!confirm('Reset singles and doubles for ' + player.name + ' and restart the match? Wins, losses and best rallies will stay.')) return
       start(frame.Mode, !frame.Ranked, true)
-      void store.save(frame.Career).catch(() => {
+      void store.save(player, frame.Career).catch(() => {
         store.available = false
         alert('The reset only applies to this session. Browser storage failed.')
       })
@@ -42,38 +49,53 @@ export async function play() {
     dialog.close()
   }
   dialog.querySelector<HTMLButtonElement>('#close')!.onclick = () => dialog.close()
-  dialog.onclose = () => { if (frame.Phase === 'over') start(frame.Mode, !frame.Ranked) }
-  window.addEventListener('blur', () => { if (!dialog.open && frame.Phase === 'live') pause() })
-  scoreboard(frame, autoHit)
+  dialog.querySelector<HTMLButtonElement>('#homeButton')!.onclick = () => {
+    dialog.close()
+    menu.show(frame.Phase !== 'over')
+  }
+  dialog.onclose = () => { if (!menu.visible && frame.Phase === 'over') start(frame.Mode, !frame.Ranked) }
+  window.addEventListener('blur', () => { if (!menu.visible && !dialog.open && frame.Phase === 'live') pause() })
 
   class Park extends Phaser.Scene {
     private draw!: ReturnType<typeof court>
     create() {
-      const texture = this.textures.createCanvas('court', 960, 1080)!
+      const texture = this.textures.createCanvas('court', courtWidth, courtHeight)!
       this.draw = court(texture.canvas)
       this.add.image(0, 0, 'court').setOrigin(0)
       this.draw(frame)
     }
     update(_time: number, delta: number) {
-      if (dialog.open) return
+      if (menu.visible || dialog.open) return
       const previous = frame
-      const command = input.read()
+      const command = input.read(delta / 1000)
       frame = step({ ...command, Dt: delta / 1000 })
+      if (frame.Sounds) audio.play(frame.Sounds)
+      input.afterStep(previous, frame)
       if (frame.Phase === 'ready' && previous.Phase !== 'ready') input.reset()
       if (autoHit !== command.AutoHit || frame.CanSmash !== previous.CanSmash || frame.Message !== previous.Message || previous.Phase !== frame.Phase) scoreboard(frame, command.AutoHit)
       autoHit = command.AutoHit
       this.draw(frame)
       if (frame.Phase === 'over') {
         pause()
-        if (frame.Ranked) void store.save(frame.Career).catch(() => {
+        if (frame.Ranked) void store.save(player, frame.Career).catch(() => {
           store.available = false
           if (dialog.open) dialog.querySelector('article')!.append('Save failed. Progress lasts this session.')
         })
       }
     }
   }
-  new Phaser.Game({
-    type: Phaser.CANVAS, canvas, parent: canvas.parentElement!, width: 960, height: 1080,
-    scene: Park, banner: false, audio: { noAudio: true }, input: { mouse: false, touch: false, keyboard: false }
+  let game: Phaser.Game | undefined
+  const menu = mainMenu(() => player?.career, (mode, practice) => {
+    start(mode, practice)
+    game ??= new Phaser.Game({
+      type: Phaser.CANVAS, canvas, parent: canvas.parentElement!, width: courtWidth, height: courtHeight,
+      scene: Park, banner: false, audio: { noAudio: true }, input: { mouse: false, touch: false, keyboard: false }
+    })
+  })
+  playerPicker(store, selected => {
+    if (!menu.changePlayer()) return false
+    player = selected
+    menu.record()
+    return true
   })
 }

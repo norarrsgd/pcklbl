@@ -34,6 +34,7 @@ type Game struct {
 	Opp, Before            float64
 	Names                  [4]string
 	Phase, Message         string
+	Sounds                 []string `json:",omitempty"`
 	Score                  [2]int
 	Team, Server, Receiver int
 	Side                   float64
@@ -182,6 +183,7 @@ func (g *Game) finish(who int, reason string) {
 	g.Career[g.Mode].Complete(g.Opp, g.Score, g.Best)
 }
 func (g *Game) Step(in Input) {
+	g.Sounds = g.Sounds[:0]
 	if in.Start || g.Phase == "" {
 		g.start(in)
 		in.Aim = nil

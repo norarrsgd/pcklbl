@@ -1,3 +1,4 @@
+import type { EffectName } from './effects'
 import '../../generated/wasm_exec.js'
 import binary from '../../generated/game.wasm?url&inline'
 
@@ -6,6 +7,7 @@ export interface Player extends Point { I: number; Team: number; Sign: number; S
 export interface Rank { R: number; N: number; W: number; Best: number; ResetAt: number }
 export type Career = [Rank, Rank]
 export interface Frame {
+  Sounds?: EffectName[]
   Career: Career
   Mode: number
   CanSmash: boolean

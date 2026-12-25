@@ -11,12 +11,23 @@ const {instance}=await WebAssembly.instantiate(bytes,go.importObject)
 void go.run(instance)
 const step=command=>JSON.parse(parkStep(JSON.stringify(command)))
 // Check the renderer contract without opening a browser.
-const ctx=new Proxy({}, {get:()=> (...args)=>{
+globalThis.Path2D=class {constructor(path){assert.ok(path.startsWith("M"))}}
+const ctx=new Proxy({}, {get:(_,method)=> (...args)=>{
+  if(method==="createLinearGradient"||method==="createRadialGradient")return {addColorStop(){}}
+  if(method==='ellipse')assert.ok(args[2]>=0&&args[3]>=0,'Canvas rejects negative ellipse radii')
   for(const arg of args) if(typeof arg==='number')assert.ok(Number.isFinite(arg))
 }})
 const canvas={getContext:()=>ctx}
 globalThis.document={createElement:()=>canvas}
 const draw=court(canvas)
+// A missed smash can cross the camera plane before its second bounce.
+const smash=step({Start:true,Practice:true})
+smash.Phase='live'
+Object.assign(smash.Ball,{Last:2,Shots:14,Smash:true,Bounced:true,Z:3})
+for(const Y of [30,71,73,72,81]){
+  smash.Ball.Y=Y
+  draw(smash)
+}
 for (const Mode of [0,1]){
   let game=step({Start:true,Mode})
   assert.equal(game.Players.length,2+Mode*2)
@@ -55,9 +66,29 @@ assert.deepEqual(command,{DX:1,DY:-1,AutoHit:false,Run:false,Aim:{X:-4,Y:-17},Sh
 const serve=step(command)
 assert.equal(serve.Ball.Tx,-4)
 assert.equal(serve.Ball.Ty,-17)
+input.afterStep(game,serve)
+const afterServe=input.read(.05)
+assert.equal(afterServe.Aim,undefined)
+assert.equal(afterServe.Shot,'Dink')
+assert.equal(afterServe.DX,1)
+assert.deepEqual(step(afterServe).Target,{X:6,Y:-5})
 assert.equal(input.read().Hit,false)
-for(let i=0;i<30;i++)press('ArrowDown')
+const release=key=>window.onkeyup({key})
+release('ArrowRight')
+release('ArrowUp')
+press('ArrowDown')
+for(let i=0;i<30;i++)input.read(1/60)
 assert.equal(input.read().Aim.Y,-1)
+release('ArrowDown')
+for(const fps of [30,60,120]){
+  press('r')
+  press('ArrowRight')
+  window.onkeydown({key:'ArrowRight',repeat:true,preventDefault(){}})
+  assert.equal(input.read().Aim.X,-4)
+  for(let i=0;i<fps/5;i++)input.read(1/fps)
+  release('ArrowRight')
+  assert.ok(Math.abs(input.read(.05).Aim.X-2.16)<1e-8)
+}
 press('r')
 assert.equal(input.read().Aim,undefined)
 press('Escape')
@@ -65,7 +96,7 @@ press(' ')
 assert.ok(dialog.open)
 assert.equal(input.read().Hit,false)
 
-const {project,unproject}=await import('./src/components/projection.ts')
+const {project,unproject,courtWidth,courtHeight}=await import('./src/components/projection.ts')
 assert.ok(project(10,22).x>project(10,-22).x)
 for(const X of [-10,0,10]){
   for(const Y of [-22,-7,0,7,22]){
@@ -75,12 +106,16 @@ for(const X of [-10,0,10]){
   }
 }
 dialog.open=false
-Object.assign(canvas,{width:960,height:1080,clientWidth:480,clientHeight:540,clientLeft:2,clientTop:2,
+Object.assign(canvas,{width:1280,height:1080,clientWidth:640,clientHeight:540,clientLeft:2,clientTop:2,
   getBoundingClientRect:()=>({left:40,top:60})})
 const target=project(-6,-18)
 canvas.onpointerdown({clientX:42+target.x/2,clientY:62+target.y/2})
 const {Aim}=input.read()
 assert.ok(Math.hypot(Aim.X+6,Aim.Y+18)<1e-9)
+input.afterStep(serve,{Ball:{Last:2,Shots:2}})
+assert.deepEqual(input.read().Aim,Aim)
+input.afterStep({Ball:{Shots:2}},{Ball:{Last:0,Shots:3}})
+assert.equal(input.read().Aim,undefined)
 
 press('4')
 assert.equal(input.read().Shot,'Smash')
@@ -127,3 +162,175 @@ for(const Mode of [0,1]){
   assert.equal(fields.you.textContent,'NR')
   assert.match(fields.meta.textContent,/PLACEMENT 1\/5/)
 }
+
+const {mainMenu}=await import('./src/pages/home.ts')
+assert.match(html,/<div id="match" hidden>/)
+const format={value:'0',focus(){}}
+const form={querySelector:()=>format,querySelectorAll:()=>[]}
+const resume={hidden:true,focus(){}}
+document.querySelector=selector=>selector==='#setup'?form:resume
+const starts=[]
+const menu=mainMenu(()=>reset.Career,(mode,practice)=>starts.push([mode,practice]))
+assert.ok(menu.visible)
+assert.deepEqual(starts,[])
+for(const mode of [0,1]){
+  format.value=String(mode)
+  form.onchange()
+  for(const id of ['ranked','practice']){
+    const count=starts.length
+    form.onsubmit({preventDefault(){},submitter:{id}})
+    assert.deepEqual(starts[count],[mode,id==='practice'])
+    assert.ok(!menu.visible&&!fields.match.hidden)
+    menu.show(true)
+    assert.ok(menu.visible&&fields.match.hidden&&!resume.hidden)
+    resume.onclick()
+    assert.equal(starts.length,count+1)
+    assert.ok(!menu.visible)
+    menu.show(false)
+    assert.ok(resume.hidden)
+  }
+}
+
+// Storage contract with a legacy career and two family profiles.
+const {openProfiles}=await import('./src/game/storage.ts')
+const saves=new Map([['career',records]])
+globalThis.indexedDB={open(){
+  const request={result:{transaction(){
+    const transaction={objectStore:()=>({
+      getAll(){
+        const read={result:structuredClone([...saves.values()])}
+        queueMicrotask(()=>read.onsuccess())
+        return read
+      },
+      add(value,key){assert.ok(!saves.has(key));this.put(value,key)},
+      delete(key){saves.delete(key)},
+      put(value,key){saves.set(key,structuredClone(value));queueMicrotask(()=>transaction.oncomplete())}
+    })}
+    return transaction
+  }}}
+  queueMicrotask(()=>request.onsuccess())
+  return request
+}}
+const profiles=await openProfiles()
+assert.equal(profiles.profiles.get('player:dev testing').career[0].ResetAt,0)
+saves.set('player:player 1',{name:'Player 1',career:reset.Career})
+const migrated=await openProfiles()
+const dev=migrated.profiles.get('player:dev testing')
+assert.deepEqual(dev.career,reset.Career)
+await migrated.save(dev,dev.career)
+assert.equal((await openProfiles()).profiles.size,1)
+await assert.rejects(profiles.create('   '))
+const first=await profiles.create('  Ace  ')
+const second=await profiles.create('Sam')
+await assert.rejects(profiles.create('ACE'))
+assert.equal(first.name,'Ace')
+assert.equal(second.career[1].N,0)
+await profiles.save(first,reset.Career)
+await profiles.save(second,records)
+const loaded=await openProfiles()
+assert.deepEqual(loaded.profiles.get('player:ace').career,reset.Career)
+assert.deepEqual(loaded.profiles.get('player:sam').career,records)
+assert.equal(loaded.profiles.size,3)
+assert.deepEqual(saves.get('career'),records)
+menu.show(true)
+globalThis.confirm=()=>false
+assert.equal(menu.changePlayer(),false)
+assert.equal(resume.hidden,false)
+globalThis.confirm=()=>true
+assert.equal(menu.changePlayer(),true)
+assert.equal(resume.hidden,true)
+
+const {playerPicker}=await import('./src/components/profiles.ts')
+const buttons=[{disabled:true},{disabled:true}]
+form.querySelectorAll=()=>buttons
+let active
+const lobby=mainMenu(()=>active?.career,()=>assert.fail('unexpected match'))
+assert.ok(buttons.every(button=>button.disabled))
+const picker={options:[{}],add(option){this.options.push(option)}}
+const add={}, nickname={value:'Robby',focus(){}}
+const createForm={reset(){},querySelector:()=>({disabled:false})}
+const createDialog={
+  querySelector:selector=>selector==='form'?createForm:selector==='#nickname'?nickname:{},
+  showModal(){this.open=true},close(){this.open=false}
+}
+globalThis.Option=class {constructor(text,value){this.text=text;this.value=value}}
+document.querySelector=selector=>({'#player':picker,'#addPlayer':add,'#createPlayer':createDialog}[selector])
+playerPicker(loaded,profile=>{active=profile;lobby.record();return true})
+add.onclick()
+await createForm.onsubmit({preventDefault(){}})
+assert.equal(active.name,'Robby')
+assert.equal(fields.playerName.textContent,'Robby')
+assert.ok(buttons.every(button=>!button.disabled))
+picker.value='Sam'
+picker.onchange()
+assert.equal(active.name,'Sam')
+assert.equal(fields.playerName.textContent,'Sam')
+
+assert.match(html,new RegExp('canvas width="'+courtWidth+'" height="'+courtHeight+'"'))
+for(let y=-27;y<=27;y++){
+  for(let x=-10;x<=10;x++){
+    const pixel=project(x,y)
+    assert.ok(pixel.x>courtWidth*.062 && pixel.x<courtWidth*.938)
+    assert.ok(pixel.y>0 && pixel.y<courtHeight)
+    const back=unproject(pixel.x,pixel.y)
+    assert.ok(Math.hypot(back.X-x,back.Y-y)<1e-8)
+  }
+}
+const rally=step({Start:true,Mode:1,Practice:true})
+rally.Phase='live'
+for(let i=0;i<16;i++){
+  rally.Ball.Last=i%4
+  rally.Ball.Smash=i<8
+  for(const p of rally.Players){
+    p.X+=.25
+    p.Swing=(16-i)/64
+  }
+  draw(rally)
+}
+
+// Both sidelines must leave room for an ATP at the kitchen.
+for(const side of [-1,1]){
+  for(let y=0;y<=7;y++){
+    const {x,scale}=project(15*side,y)
+    assert.ok(x-65*scale>0&&x+65*scale<courtWidth)
+  }
+}
+
+// Verify the offline effects and playback without an audio device.
+const {courtAudio}=await import('./src/game/audio.ts')
+const sound=checkbox('sound')
+const played=[]
+let created=0
+globalThis.AudioContext=class {
+  sampleRate=48000
+  state='running'
+  createBuffer(_,size) {
+    created++
+    const samples=new Float32Array(size)
+    return {getChannelData:()=>samples}
+  }
+  createBufferSource() {
+    return {connect(){},start(){played.push(this.buffer.getChannelData(0))}}
+  }
+}
+const audio=courtAudio(sound)
+assert.equal(created,0)
+audio.enable()
+assert.deepEqual(serve.Sounds,['hit'])
+audio.play([...serve.Sounds,'dink','smash','bounce','net'])
+assert.equal(new Set(played).size,5)
+for(const samples of played){
+  assert.ok(samples.length<=48000*.35)
+  const peak=samples.reduce((p,v)=>Math.max(p,Math.abs(v)),0)
+  assert.ok(peak>.05 && peak<=.75)
+  assert.ok(samples[0]===0 && samples.at(-1)===0)
+}
+sound.checked=false
+sound.onchange()
+audio.play(['hit'])
+assert.equal(played.length,5)
+sound.checked=true
+sound.onchange()
+audio.play(['hit'])
+assert.equal(played[5],played[0])
+assert.equal(created,5)

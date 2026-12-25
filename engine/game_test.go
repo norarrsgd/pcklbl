@@ -415,3 +415,73 @@ func TestRunAndAutoHitDefaults(t *testing.T) {
 		t.Fatal("run must be faster than walking")
 	}
 }
+
+func TestAutoHitWideDink(t *testing.T) {
+	for _, side := range []float64{-1, 1} {
+		g := live(t, 0)
+		g.Ball = Ball{Point: Point{-8 * side, -8}, Z: 2.4, Shots: 4, Last: 2, vx: 17.8 * side, vy: 12, vz: 13.6, Tx: 9.8 * side, Ty: 4}
+		player(g, 0).Point = Point{8 * side, 6.5}
+		in := Input{Manual: true, Run: true, AutoHit: true, Shot: "Drive", Dt: 1.0 / 60}
+		for i := 0; i < 180 && g.Phase == "live" && g.Ball.Last == 2; i++ {
+			if i >= 69 && math.Abs(player(g, 0).X) < 12 {
+				in.DX = side
+			} else {
+				in.DX = 0
+			}
+			g.Step(in)
+		}
+		if !strings.HasPrefix(g.Message, "ATP") {
+			t.Fatalf("expected ATP, got %s at %+v", g.Message, g.Ball)
+		}
+		for g.Ball.Y > 0 && g.Phase == "live" {
+			g.Step(in)
+		}
+		if g.Phase != "live" || math.Abs(g.Ball.X) <= 11 || g.Ball.Z >= 2.83 {
+			t.Fatalf("missed outside path: %+v", g.Ball)
+		}
+	}
+}
+
+func TestAutoATPRespectsPlacementAndReach(t *testing.T) {
+	g := live(t, 0)
+	p := player(g, 0)
+	p.Point = Point{12, 6}
+	g.Ball = Ball{Point: Point{10, 4}, Tx: 9.8, Ty: 4, Shots: 4, Bounced: true, Z: 1.2, vx: 10, vy: 6, vz: 7}
+	g.Target = Point{-8, -18}
+	if g.waitForATP(p, Input{Shot: "Drive", Aim: &g.Target}) || g.Target.X != -8 {
+		t.Fatal("overrode crosscourt aim")
+	}
+	if g.waitForATP(p, Input{Shot: "Dink"}) {
+		t.Fatal("overrode dink")
+	}
+	p.Y = 12
+	if g.waitForATP(p, Input{Shot: "Drive"}) {
+		t.Fatal("waited for an unreachable ball")
+	}
+	p.Y = 6
+	g.Ball.vz = -9
+	if g.waitForATP(p, Input{Shot: "Drive"}) {
+		t.Fatal("waited beyond second bounce")
+	}
+}
+
+func TestContactSounds(t *testing.T) {
+	for _, tc := range []struct {
+		ball Ball
+		want string
+	}{
+		{Ball{Point: Point{0, -.01}, Z: 1, vy: 20, Shots: 3, Last: 2}, "net"},
+		{Ball{Point: Point{0, 5}, Z: .01, vz: -10, Ty: 5, Shots: 3, Last: 2}, "bounce"},
+	} {
+		g := live(t, 0)
+		g.Ball = tc.ball
+		g.Step(Input{Dt: .005})
+		if len(g.Sounds) != 1 || g.Sounds[0] != tc.want {
+			t.Fatalf("expected %s, got %v", tc.want, g.Sounds)
+		}
+		g.Step(Input{Dt: .005})
+		if len(g.Sounds) != 0 {
+			t.Fatalf("replayed contact: %v", g.Sounds)
+		}
+	}
+}

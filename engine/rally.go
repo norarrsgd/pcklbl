@@ -51,6 +51,44 @@ func (g *Game) cpu(p *Player) (Point, string) {
 }
 func (b Ball) overhead() bool { return b.Z >= 5.5 && b.Z <= 9 }
 
+// A wide dink can be volleyed before it has time to kick past the post.
+// Only defer auto contact if the outgoing drive will clear the post in reach.
+func (g *Game) waitForATP(p *Player, in Input) bool {
+	b := g.Ball
+	if in.Shot != "Drive" || b.Shots < 3 || math.Abs(p.X) <= 10 || p.X*b.Tx <= 0 ||
+		math.Abs(b.Tx) < 8 || b.Ty > 7 || b.vx*b.Tx <= 0 {
+		return false
+	}
+	side := math.Copysign(1, b.Tx)
+	dest := g.Target
+	if in.Aim == nil {
+		dest = Point{9 * side, -19}
+	}
+	if dest.X*side < 7 || dest.X*side > 10 || dest.Y > -10 || dest.Y < -22 {
+		return false
+	}
+	x, y, vx, vy, vz := b.X*side, b.Y, b.vx*side, b.vy, b.vz
+	if !b.Bounced {
+		x, y = math.Abs(b.Tx), b.Ty
+		vx, vy, vz = vx*.57, vy*.57, .65*math.Sqrt(vz*vz+64*b.Z)
+	}
+	// The line from the target through the post bounds the ATP window.
+	slope := (11.6 - dest.X*side) / -dest.Y
+	if vx <= slope*vy {
+		return false
+	}
+	wait := max(0, (11.6+slope*y-x)/(vx-slope*vy))
+	height := vz*wait - 16*wait*wait
+	if b.Bounced {
+		height += b.Z
+	}
+	if height < .24 || height > 6.7 || math.Hypot(x+vx*wait-p.X*side, y+vy*wait-p.Y) > 3.35 {
+		return false
+	}
+	g.Target = dest
+	return !b.Bounced || wait > 0
+}
+
 func (g *Game) strike(p *Player, kind string) {
 	b := &g.Ball
 	serve := b.Shots == 0
@@ -136,6 +174,13 @@ func (g *Game) strike(p *Player, kind string) {
 		}
 	}
 	p.Swing = .25
+	sound := "hit"
+	if smash {
+		sound = "smash"
+	} else if !serve && (kind == "Dink" || kind == "Drop") {
+		sound = "dink"
+	}
+	g.Sounds = append(g.Sounds, sound)
 	p.advance = !serve && (g.Mode == 1 || kind == "Dink" || kind == "Drop" || math.Abs(p.Y) < 13)
 	g.swing = 0
 	g.Message = "Let it bounce · Serve"
@@ -215,11 +260,13 @@ func (g *Game) tick(dt float64, in Input) {
 		x := math.Abs(b.X - b.vx*back)
 		z := b.Z - b.vz*back - 16*back*back
 		if x <= 11 && z < 2.83+x*.017 {
+			g.Sounds = append(g.Sounds, "net")
 			g.finish(b.Last, "Net")
 			return
 		}
 	}
 	if b.Z <= 0 {
+		g.Sounds = append(g.Sounds, "bounce")
 		if b.Bounced {
 			g.finish(b.Chaser, "Double bounce")
 			return
@@ -262,6 +309,9 @@ func (g *Game) tick(dt float64, in Input) {
 		}
 		manualSwing := !auto && g.swing > 0 && (b.Bounced || b.Shots >= 3 || in.Manual)
 		if !canAuto && !manualSwing {
+			continue
+		}
+		if p.I == 0 && canAuto && g.waitForATP(p, in) {
 			continue
 		}
 		g.strike(p, in.Shot)

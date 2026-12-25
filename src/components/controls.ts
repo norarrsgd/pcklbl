@@ -1,4 +1,4 @@
-import type { Point } from '../game/engine'
+import type { Frame, Point } from '../game/engine'
 import { unproject } from './projection.ts'
 
 export function controls(canvas: HTMLCanvasElement, dialog: HTMLDialogElement, pause: () => void, target: () => Point) {
@@ -27,31 +27,41 @@ export function controls(canvas: HTMLCanvasElement, dialog: HTMLDialogElement, p
   }
   canvas.onpointermove = e => { if (e.pointerType === 'mouse') point(e) }
   canvas.onpointerdown = e => { point(e); hit = true }
-  function moveAim(key: string) {
+  const arrows: Record<string, [number, number]> = {
+    arrowright: [1, 0], arrowleft: [-1, 0], arrowdown: [0, 1], arrowup: [0, -1]
+  }
+  let tapRemaining = 0
+  function moveAim(dx: number, dy: number) {
     const { X, Y } = aim ?? target()
-    const dx = key === 'arrowright' ? 1 : key === 'arrowleft' ? -1 : 0
-    const dy = key === 'arrowdown' ? 1 : key === 'arrowup' ? -1 : 0
     aim = {
       X: Math.max(-10, Math.min(10, X + dx)),
       Y: Math.max(-22, Math.min(-1, Y + dy))
     }
   }
+  function resetAim() {
+    aim = undefined
+    for (const key of keys) if (key.startsWith('arrow')) keys.delete(key)
+  }
   window.onkeydown = e => {
-    if (dialog.open || e.metaKey || e.ctrlKey || e.altKey) return
+    if (canvas.closest?.('[hidden]') || dialog.open || e.metaKey || e.ctrlKey || e.altKey) return
     const k = e.key.toLowerCase()
-    if (k.startsWith('arrow')) {
+    if (arrows[k]) {
       e.preventDefault()
-      moveAim(k)
+      if (!e.repeat) {
+        keys.add(k)
+        moveAim(...arrows[k])
+        tapRemaining = .06
+      }
       return
     }
     if (k === ' ') {
-      if (e.target === assist || e.target === autoHit || e.target === run) return
+      if ((e.target as HTMLElement | null)?.matches?.('input[type="checkbox"]')) return
       e.preventDefault()
     }
     if (e.repeat) return
     if ('wasd'.includes(k) || k === 'shift') keys.add(k)
     if (k === 'h') autoHit.checked = !autoHit.checked
-    if (k === 'r') aim = undefined
+    if (k === 'r') resetAim()
     if (k === 'f') assist.checked = !assist.checked
     if (k === ' ') hit = true
     if (/^[1-5]$/.test(k)) choose(['Drive', 'Dink', 'Lob', 'Smash', 'Drop'][+k - 1])
@@ -60,8 +70,20 @@ export function controls(canvas: HTMLCanvasElement, dialog: HTMLDialogElement, p
   window.onkeyup = e => keys.delete(e.key.toLowerCase())
   window.addEventListener('blur', () => { keys.clear(); hit = false })
   return {
+    afterStep(previous: Frame, current: Frame) {
+      if (current.Ball.Last === 0 && current.Ball.Shots > previous.Ball.Shots) resetAim()
+    },
     reset() { keys.clear(); hit = false; aim = undefined; choose('Drive') },
-    read() {
+    read(dt = 0) {
+      const elapsed = Math.min(dt, .05)
+      const held = Math.max(0, elapsed - tapRemaining)
+      tapRemaining = Math.max(0, tapRemaining - elapsed)
+      const dx = +keys.has('arrowright') - +keys.has('arrowleft')
+      const dy = +keys.has('arrowdown') - +keys.has('arrowup')
+      if (held > 0 && (dx || dy)) {
+        const distance = 44 * held / Math.hypot(dx, dy)
+        moveAim(dx * distance, dy * distance)
+      }
       const input = {
         DX: +keys.has('d') - +keys.has('a'), DY: +keys.has('s') - +keys.has('w'),
         AutoHit: autoHit.checked, Run: run.checked || keys.has('shift'),

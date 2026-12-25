@@ -4,12 +4,70 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PCKLBL · Park Circuit</title>
 <link rel="stylesheet" href="style.css">
-<header><b><i>◍</i> PCKLBL</b><span>PARK CIRCUIT</span><button id="career">Career ↗</button></header>
+<body>
+<main id="home">
+  <form id="setup">
+    <h1>PCKLBL</h1>
+    <div id="players" hidden>
+      <label for="player">Player on this browser</label>
+      <div class="picker">
+        <select id="player" disabled><option value="">Choose a profile</option></select>
+        <button type="button" id="addPlayer" disabled>New player</button>
+      </div>
+      <p id="saveStatus" role="status"></p>
+    </div>
+    <button id="resume" type="button" hidden>Resume match</button>
+    <fieldset>
+      <legend>Choose your court</legend>
+      <label><input type="radio" name="format" value="0" checked>Singles</label>
+      <label><input type="radio" name="format" value="1">Doubles</label>
+    </fieldset>
+    <p id="record" role="status">Loading career…</p>
+    <button id="ranked" value="ranked" disabled>Play ranked</button>
+    <button id="practice" value="practice" disabled>Practice</button>
+    <p>Practice won’t change your rating.</p>
+    <details><summary>How to play</summary>
+      <p>Move with WASD. Aim with the arrow keys or mouse. Auto hit and Run start on. Press H for manual swings with Space or F for automatic footwork.</p>
+      <p>Use 1–5 for Drive, Dink, Lob, Smash and Drop. Only the serving side scores. First to 11 wins by two.</p>
+    </details>
+  </form>
+  <svg viewBox="0 0 600 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+    <rect width="600" height="700" fill="#83d7cc"/>
+    <circle cx="422" cy="188" r="119" fill="#fff4b7"/>
+    <path fill="#438e81" d="M0 260 140 131 323 253 490 171 600 209V400H0Z"/>
+    <path fill="#21675c" d="M0 174 166 264 272 224 440 280 600 190V440H0Z"/>
+    <path fill="#143f42" d="M0 310 44 209 78 293 110 242 146 315 190 288 231 316 460 324 501 237 530 297 568 191 600 271V395H0Z"/>
+    <path fill="#358578" d="M0 345H600V700H0Z"/>
+    <g stroke="#fffce6" stroke-width="6">
+      <path fill="#265f97" d="M129 371H534L760 730H-150Z"/>
+      <path d="M333 372 312 710"/>
+      <path fill="#48b9b0" d="M70 447H580L655 563H-20Z"/>
+    </g>
+    <path fill="#132f33" opacity=".7" d="M0 432H600V490H0Z"/>
+    <path stroke="#fffce6" stroke-width="8" d="M0 432Q300 445 600 432"/>
+    <ellipse cx="274" cy="646" rx="195" ry="23" fill="#112b4c" opacity=".42"/>
+    <g transform="translate(297 345) rotate(32)" stroke="#132f33" stroke-width="12">
+      <rect x="-30" y="114" width="60" height="218" rx="14" fill="#fffce6"/>
+      <path stroke-width="5" d="M-28 189 28 171M-28 216 28 198M-28 243 28 225M-28 270 28 252M-28 297 28 279"/>
+      <path fill="#ff633b" d="M-34 154Q-44 130-106 110Q-142 99-142 43V-131Q-142-201-72-201H72Q142-201 142-131V43Q142 99 106 110Q44 130 34 154Z"/>
+      <path stroke="#fffce6" stroke-width="22" d="M-136 22 136-94M-136 62 136-54"/>
+      <path stroke-width="22" d="M-136-17 136-133"/>
+    </g>
+    <g transform="translate(147 220) rotate(-25)" fill="#132f33">
+      <circle r="79" fill="#d6fa53" stroke="#132f33" stroke-width="9"/>
+      <circle r="15"/><circle cx="-44" r="12"/><circle cx="44" r="12"/>
+      <circle cx="-24" cy="-41" r="12"/><circle cx="24" cy="-41" r="12"/>
+      <circle cx="-24" cy="41" r="12"/><circle cx="24" cy="41" r="12"/>
+    </g>
+  </svg>
+</main>
+<div id="match" hidden>
+
 <main>
 <section>
 <div class="score">
   <div aria-label="Your team">
-    <div><em></em>You <small id="you"></small></div>
+    <div><em></em><span id="playerName">You</span> <small id="you"></small></div>
     <div id="partnerRow" hidden><em></em><span id="partner"></span><small id="partnerRank"></small></div>
   </div>
   <strong id="points"></strong>
@@ -19,17 +77,21 @@
   </div>
 </div>
 <div class="field">
-<canvas width="960" height="1080" aria-label="Pickleball court. You play from the bottom. Aim on the far court and press Space to hit."></canvas>
+<canvas width="1280" height="1080" aria-label="Pickleball court. You play from the bottom. Aim on the far court and press Space to hit."></canvas>
 <button id="pause" aria-label="Pause game">Ⅱ</button>
 </div>
 <div id="message" role="status"></div>
 </section>
 <aside>
-<div class="eyebrow">01 &nbsp; / &nbsp; MUNICIPAL COURTS</div>
-<h1>Juniper<br>Park<span>.</span></h1>
+<header><b><i>◍</i> PCKLBL</b><button id="career">Career ↗</button></header>
 <div class="meta" id="meta"></div>
 <div id="shots"><button data-s="Drive">Drive</button><button data-s="Dink">Dink</button><button data-s="Lob">Lob</button><button data-s="Smash">Smash</button><button data-s="Drop">Drop</button></div>
-<div id="options"><label><input type="checkbox" checked id="autoHit"> Auto hit</label> <label><input type="checkbox" checked id="run"> Run</label> <label><input type="checkbox" id="assist"> Auto footwork</label></div>
+<div id="options">
+  <label><input type="checkbox" checked id="autoHit"> Auto hit</label>
+  <label><input type="checkbox" checked id="run"> Run</label>
+  <label><input type="checkbox" id="assist"> Auto footwork</label>
+  <label><input type="checkbox" checked id="sound"> Sound</label>
+</div>
 <button id="hit">Serve</button>
 <p id="hint"></p>
 <hr>
@@ -37,6 +99,16 @@
 <p><kbd>WASD</kbd> Move · <kbd>F</kbd> Auto footwork<br><kbd>← ↑ ↓ →</kbd> Aim · <kbd>R</kbd> Reset aim<br><kbd>Mouse</kbd> Aim · click court to hit<br><kbd>Space</kbd> Swing · <kbd>1–5</kbd> Shot<br><kbd>Shift</kbd> Run · <kbd>H</kbd> Auto hit<br><kbd>Esc</kbd> Pause / change match</p>
 </aside>
 </main>
-<dialog><article></article><button id="close">Resume</button></dialog>
+</div><dialog><article></article><button id="homeButton">Main menu</button><button id="close">Resume</button></dialog>
+<dialog id="createPlayer" aria-labelledby="createTitle">
+  <form>
+    <h2 id="createTitle">New player</h2>
+    <label for="nickname">Display name</label>
+    <input id="nickname" required maxlength="24" autocomplete="off">
+    <p id="playerError" role="alert"></p>
+    <button type="button" id="cancelPlayer">Cancel</button>
+    <button type="submit">Create profile</button>
+  </form>
+</dialog>
 <script type="module" src="/src/main.ts"></script>
 </html>
