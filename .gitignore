@@ -3,3 +3,4 @@ generated/
 dist/
 .worktrees/
 /data/
+.DS_Store
