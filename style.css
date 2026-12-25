@@ -28,6 +28,8 @@ h1{font-size:clamp(45px,5vw,80px);letter-spacing:-.075em;margin:15px 0}
 #options{display:flex;flex-wrap:wrap;gap:0 8px;margin-top:10px}
 #shots{gap:6px;flex-wrap:wrap}
 #shots button{flex:1 0 50px;padding:10px 2px}
+#shots kbd{display:block;background:none;font-size:10px;opacity:.6;padding:0}
+@media(pointer:coarse){#shots kbd{display:none}}
 #hit{width:100%;background:#d6fa53;color:#132f33;font-size:18px;margin-top:12px;box-shadow:0 4px #132f33}
 p,label{font-size:14px;line-height:1.8}
 #hint{min-height:55px}
@@ -40,16 +42,11 @@ dialog button{margin:5px 4px 4px 0}
 #match aside{max-height:96svh;overflow:auto}
 }
 @media(max-width:760px){
-aside>.eyebrow{display:none}
-header{padding:6px 4%}
 main{display:block;padding:0 3vw}
 section{width:min(97vw,99svh);margin:auto}
-aside{width:min(97vw,640px);margin:auto}
+aside{width:min(97vw,640px);margin:auto;padding:0 3vw 16px}
 #match main{padding:0}
-#match aside{display:flex;flex-direction:column}
-#match header{order:1}
-#match hr{display:none}
-#match aside>p:not(#hint){order:2}
+#match header,#match hr,#match aside>.eyebrow,#match aside>p:not(#hint){display:none}
 .score{font-size:14px;min-height:40px}
 .score div{gap:4px}
 #message{font-size:14px;padding:5px;min-height:30px}
@@ -74,7 +71,8 @@ aside{width:min(97vw,640px);margin:auto}
 #setup #ranked:hover,#setup #resume:hover{background:#bcf23e}
 #setup summary{cursor:pointer;font-weight:700}
 #setup details{border-top:1px solid #abbab2;padding-top:18px}
-#record{min-height:1.8em}
+#record{min-height:1.8em;white-space:pre-line;margin-bottom:6px}
+#setup #resetRatings{width:auto;margin:0;padding:6px 12px;font-size:13px}
 @media(max-width:760px){
   #home{display:flex;flex-direction:column-reverse;justify-content:center;gap:20px;padding:22px 6vw}
   #home svg{width:min(100%,420px);height:22vh;border-radius:12px;overflow:hidden}

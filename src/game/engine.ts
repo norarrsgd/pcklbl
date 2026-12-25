@@ -11,6 +11,7 @@ export interface Frame {
   Career: Career
   Mode: number
   CanSmash: boolean
+  CanHit: boolean
   Press: number
   Ranked: boolean
   Opp: number; Before: number; Names: [string, string, string, string]

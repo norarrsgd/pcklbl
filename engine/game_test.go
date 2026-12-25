@@ -485,3 +485,111 @@ func TestContactSounds(t *testing.T) {
 		}
 	}
 }
+
+// A lob over a player at the kitchen line must be taken in front of them, not
+// swung at from behind while chasing it.
+func TestLobOverKitchenPlayer(t *testing.T) {
+	for _, who := range []int{0, 2} {
+		for _, ty := range []float64{13, 15, 17, 19, 21} {
+			for _, tx := range []float64{-7, 0, 7} {
+				g := live(t, 0)
+				p := player(g, who)
+				p.Point = Point{2, 8 * p.Sign}
+				from, dest := Point{-2, -8 * p.Sign}, Point{tx, ty * p.Sign}
+				dx, dy := dest.X-from.X, dest.Y-from.Y
+				f := -from.Y / dy
+				d := math.Min(1.85, math.Sqrt((13-2*(1-f))/(16*f*(1-f))))
+				g.Ball = Ball{Point: from, Z: 2, vx: dx / d, vy: dy / d, vz: 16*d - 2/d, Tx: dest.X, Ty: dest.Y, Last: 2 - who, Shots: 4, Chaser: who, lob: true}
+				behind := 0.
+				for i := 0; i < 600 && g.Phase == "live" && g.Ball.Last != who; i++ {
+					behind = (g.Ball.Y - p.Y) * p.Sign
+					g.tick(1.0/120, Input{AutoHit: true, Run: true, Shot: "Drive"})
+				}
+				if g.Ball.Last != who || behind > 1.1 {
+					t.Errorf("p%d lob(%v,%v): returned=%v behind=%.1f %s", who, tx, ty, g.Ball.Last == who, behind, g.Message)
+				}
+			}
+		}
+	}
+}
+
+func TestSwingCueAndWhiff(t *testing.T) {
+	g := live(t, 0)
+	p := player(g, 0)
+	p.Y = 18
+	g.Ball = Ball{Point: Point{p.X, 12}, Z: 3, Shots: 4, Last: 2, Chaser: 0, vy: 15}
+	g.Step(Input{Manual: true})
+	if !g.CanHit {
+		t.Fatal("no cue for a ball arriving within the swing window")
+	}
+	g.Ball.X += 8 // passes well outside reach
+	g.Step(Input{Manual: true, Hit: true, Dt: .01})
+	if g.CanHit || g.Press <= 0 || g.Ball.Last != 2 {
+		t.Fatalf("whiff: cue=%v press=%v ball=%+v", g.CanHit, g.Press, g.Ball)
+	}
+}
+
+func TestDeadBallSettles(t *testing.T) {
+	g := live(t, 0)
+	g.Ball = Ball{Point: Point{0, -.01}, Z: 1, vy: 20, Shots: 3, Last: 2}
+	g.Step(Input{Dt: .005})
+	if g.Phase != "between" || g.Ball.Y >= 0 {
+		t.Fatalf("net: phase=%q ball=%+v", g.Phase, g.Ball)
+	}
+	for range 100 {
+		g.Step(Input{Dt: .05})
+	}
+	if g.Ball.Z > 0 || g.Ball.Y < -2 {
+		t.Fatalf("ball did not drop at the net: %+v", g.Ball)
+	}
+}
+
+// Manual movement is the default: the auto swing must not let a ball drift
+// further behind a player who is not closing on it.
+func TestManualLobContact(t *testing.T) {
+	for _, delay := range []int{-1, 0, 60, 120} { // -1: never move
+		for _, ty := range []float64{13, 15, 17, 19} {
+			g := live(t, 0)
+			p := player(g, 0)
+			p.Point = Point{2, 8}
+			from, dest := Point{-2, -8}, Point{0, ty}
+			dx, dy := dest.X-from.X, dest.Y-from.Y
+			f := -from.Y / dy
+			d := math.Min(1.85, math.Sqrt((13-2*(1-f))/(16*f*(1-f))))
+			g.Ball = Ball{Point: from, Z: 2, vx: dx / d, vy: dy / d, vz: 16*d - 2/d, Tx: dest.X, Ty: dest.Y, Last: 2, Shots: 4, Chaser: 0, lob: true}
+			behind := 0.
+			for i := 0; i < 600 && g.Phase == "live" && g.Ball.Last == 2; i++ {
+				in := Input{AutoHit: true, Run: true, Manual: true, Shot: "Drive"}
+				if delay >= 0 && i >= delay && g.Ball.Y > p.Y {
+					in.DY = 1
+				}
+				behind = g.Ball.Y - p.Y
+				g.tick(1.0/120, in)
+			}
+			t.Logf("delay=%d lob=%v returned=%v behind=%.1f", delay, ty, g.Ball.Last == 0, behind)
+			if g.Ball.Last == 0 && behind > 2 {
+				t.Errorf("delay=%d lob=%v: swung %.1f ft behind", delay, ty, behind)
+			}
+		}
+	}
+}
+
+func TestDeadBallKeepsFalling(t *testing.T) {
+	for _, tc := range []struct {
+		ball Ball
+		want string
+	}{
+		{Ball{Point: Point{0, 10}, Z: .01, vz: -10, vy: 8, Bounced: true, Shots: 3, Last: 2}, "Double bounce"},
+		{Ball{Point: Point{14, 10}, Z: .01, vz: -20, vy: 8, Tx: 14, Ty: 10, Shots: 3, Last: 2}, "Out"},
+	} {
+		g := live(t, 0)
+		player(g, 0).Point = Point{-9, 24}
+		g.Ball = tc.ball
+		g.Step(Input{Manual: true, Dt: .005})
+		at := g.Ball.Y
+		g.Step(Input{Manual: true, Dt: .05})
+		if !strings.HasPrefix(g.Message, tc.want) || g.Ball.Y <= at || g.Ball.Z <= 0 {
+			t.Fatalf("%s: message=%q ball froze: %+v", tc.want, g.Message, g.Ball)
+		}
+	}
+}

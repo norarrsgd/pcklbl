@@ -7,6 +7,82 @@ import (
 	"pcklbl/rules"
 )
 
+const (
+	reach       = 3.35 // paddle reach over the ground, feet
+	swingWindow = .48  // how long a pressed swing stays live
+)
+
+// fly integrates one step of flight and the court bounce.
+func (b *Ball) fly(dt float64) (bounced bool) {
+	b.X += b.vx * dt
+	b.Y += b.vy * dt
+	b.Z += b.vz*dt - 16*dt*dt
+	b.vz -= 32 * dt
+	return b.Z <= 0
+}
+func (b *Ball) bounce() {
+	b.Bounced = true
+	b.Z = 0
+	b.vz *= -.65
+	b.vx *= .57
+	b.vy *= .57
+}
+
+// reachable predicts whether a swing pressed now would legally meet the ball.
+func (g *Game) reachable(p Player, in Input) bool {
+	b := g.Ball
+	if b.Last < 2 {
+		return false
+	}
+	for t := 0.; t <= swingWindow; t += .01 {
+		top := 6.7
+		if b.overhead() && in.Shot == "Smash" {
+			top = 9
+		}
+		if b.Y > .12 && b.Z >= .24 && b.Z <= top && math.Hypot(p.X-b.X, p.Y-b.Y) <= reach &&
+			rules.Contact(b.Shots, 0, g.Receiver, b.Bounced, p.Clear) == "" {
+			return true
+		}
+		if b.fly(.01) {
+			if b.Bounced {
+				return false
+			}
+			b.bounce()
+		}
+	}
+	return false
+}
+
+// coast lets the dead ball and unfinished swings settle between rallies.
+func (g *Game) coast(dt float64) {
+	g.Press = max(0, g.Press-dt)
+	for i := range g.Players {
+		g.Players[i].Swing = max(0, g.Players[i].Swing-dt)
+	}
+	b := &g.Ball
+	if b.Z <= 0 && b.vz <= 0 {
+		return
+	}
+	if b.fly(dt) {
+		b.bounce()
+		if b.vz < 4 {
+			b.vx, b.vy, b.vz = 0, 0, 0
+		}
+	}
+}
+
+// dropPoint is where to meet a lob: behind the bounce, where the ball falls
+// back to waist height.
+func (b Ball) dropPoint() (x, y float64) {
+	if !b.Bounced {
+		fall := (b.vz + math.Sqrt(b.vz*b.vz+64*b.Z)) / 32
+		b.fly(fall)
+		b.bounce()
+	}
+	t := max(0, (b.vz+math.Sqrt(max(0, b.vz*b.vz+64*(b.Z-3))))/32)
+	return b.X + b.vx*t, b.Y + b.vy*t
+}
+
 func (g *Game) skill(p *Player) float64 {
 	r := g.Opp
 	if p.I == 1 {
@@ -82,7 +158,7 @@ func (g *Game) waitForATP(p *Player, in Input) bool {
 	if b.Bounced {
 		height += b.Z
 	}
-	if height < .24 || height > 6.7 || math.Hypot(x+vx*wait-p.X*side, y+vy*wait-p.Y) > 3.35 {
+	if height < .24 || height > 6.7 || math.Hypot(x+vx*wait-p.X*side, y+vy*wait-p.Y) > reach {
 		return false
 	}
 	g.Target = dest
@@ -161,6 +237,7 @@ func (g *Game) strike(p *Player, kind string) {
 	}
 	*b = Ball{Point: b.Point, Z: b.Z, vx: dx / t, vy: dy / t, vz: 16*t - b.Z/t, Tx: dest.X, Ty: dest.Y, Last: p.I, Shots: b.Shots + 1}
 	b.Smash = smash
+	b.lob = !smash && kind == "Lob"
 	p.HitX, p.HitY, p.HitZ = b.X-p.X, b.Y-p.Y, b.Z
 	b.Chaser = g.Receiver
 	if b.Shots > 1 {
@@ -204,7 +281,13 @@ func (g *Game) footwork(p *Player, in Input, dt float64) {
 		pace = 30
 	}
 	if p.I == 0 && (in.Manual || in.DX != 0 || in.DY != 0) {
-		p.move(p.X+in.DX, p.Y+in.DY, pace, dt)
+		// A short push-off instead of instant top speed; stopping stays immediate.
+		if in.DX == 0 && in.DY == 0 {
+			p.ramp = 0
+			return
+		}
+		p.ramp = min(1, p.ramp+dt/.08)
+		p.move(p.X+in.DX, p.Y+in.DY, pace*(.4+.6*p.ramp), dt)
 		return
 	}
 	if p.I != b.Chaser {
@@ -233,12 +316,17 @@ func (g *Game) footwork(p *Player, in Input, dt float64) {
 		return
 	}
 	x, y := b.Tx+b.vx*.07, math.Abs(b.Ty)+2
-	if b.Bounced && p.I == 0 {
+	smashing := p.I != 0 || in.Shot == "Smash"
+	if p.I == 0 && b.lob && !(smashing && !b.Bounced) {
+		// Turn and get behind the bounce instead of chasing the ball from in front.
+		dx, dy := b.dropPoint()
+		x, y = dx, dy*p.Sign+1
+	} else if b.Bounced && p.I == 0 {
 		x = b.X
 		y = max(1, b.Y*p.Sign+1)
-	} else if b.Shots > 2 && !b.Bounced && b.Z > 9 && (p.I != 0 || in.Shot == "Smash") {
+	} else if b.Shots > 2 && !b.Bounced && smashing && (b.Z > 9 || p.I == 0 && b.lob && b.Z > 6) {
 		// Move under a descending lob before it reaches paddle height.
-		until := (b.vz + math.Sqrt(b.vz*b.vz+64*(b.Z-8))) / 32
+		until := max(0, (b.vz+math.Sqrt(max(0, b.vz*b.vz+64*(b.Z-8))))/32)
 		x, y = b.X+b.vx*until, max(8, (b.Y+b.vy*until)*p.Sign)
 	} else if b.Shots > 2 && !b.Bounced && math.Abs(p.Y) < min(math.Abs(b.Ty), 15) {
 		y = max(8, math.Abs(p.Y))
@@ -251,10 +339,7 @@ func (g *Game) tick(dt float64, in Input) {
 	b.age += dt
 	g.Press = max(0, g.Press-dt)
 	old := b.Y
-	b.X += b.vx * dt
-	b.Y += b.vy * dt
-	b.Z += b.vz*dt - 16*dt*dt
-	b.vz -= 32 * dt
+	landed := b.fly(dt)
 	if old*b.Y < 0 || b.Y == 0 && old != 0 {
 		// Check the exact crossing, including shots passing close to a post.
 		back := b.Y / b.vy
@@ -263,12 +348,18 @@ func (g *Game) tick(dt float64, in Input) {
 		if x <= 11 && z < 2.83+x*.017 {
 			g.Sounds = append(g.Sounds, "net")
 			g.finish(b.Last, "Net")
+			// The ball dies against the net on the side it came from.
+			b.Y, b.Z = math.Copysign(.3, old), max(0, z)
+			b.vx, b.vy, b.vz = b.vx*.1, 0, 0
 			return
 		}
 	}
-	if b.Z <= 0 {
+	if landed {
 		g.Sounds = append(g.Sounds, "bounce")
-		if b.Bounced {
+		// Bounce first so a dead ball keeps falling and rolling.
+		second := b.Bounced
+		b.bounce()
+		if second {
 			g.finish(b.Chaser, "Double bounce")
 			return
 		}
@@ -276,11 +367,6 @@ func (g *Game) tick(dt float64, in Input) {
 			g.finish(b.Last, fault)
 			return
 		}
-		b.Bounced = true
-		b.Z = 0
-		b.vz *= -.65
-		b.vx *= .57
-		b.vy *= .57
 	}
 	for i := range g.Players {
 		p := &g.Players[i]
@@ -292,24 +378,34 @@ func (g *Game) tick(dt float64, in Input) {
 			return
 		}
 		p.momentum -= dt
+		dist := math.Hypot(p.X-b.X, p.Y-b.Y)
+		receding := dist > p.reach
+		p.reach = dist
 		if p.Team == b.Last/2 || b.Y*p.Sign <= .12 {
 			continue
 		}
-		reach := math.Hypot(p.X-b.X, p.Y-b.Y)
 		auto := p.I != 0 || in.AutoHit && g.Press <= 0
 		canAuto := auto && p.I == b.Chaser && b.age >= .14 &&
 			(b.Bounced || b.Shots >= 3 && p.Clear && b.landing(g.Side) == "") &&
 			!(b.Bounced && b.Z < 1 && b.vz > 0)
-		if reach < .52 && (in.Manual || in.DX != 0 || in.DY != 0) && b.Z < 5.5 && b.Z > 1.2 && p.I == 0 && g.Press <= 0 && !canAuto {
+		if dist < .52 && (in.Manual || in.DX != 0 || in.DY != 0) && b.Z < 5.5 && b.Z > 1.2 && p.I == 0 && g.Press <= 0 && !canAuto {
 			g.finish(0, "Body hit")
 			return
 		}
 		overhead := b.overhead() && (p.I != 0 || in.Shot == "Smash")
-		if reach > 3.35 || (b.Z > 6.7 && !overhead) || b.Z < .24 {
+		if dist > reach || (b.Z > 6.7 && !overhead) || b.Z < .24 {
 			continue
 		}
 		manualSwing := !auto && g.Press > 0 && (b.Bounced || b.Shots >= 3 || in.Manual)
 		if !canAuto && !manualSwing {
+			continue
+		}
+		// Your auto swing waits until the ball is not behind you, unless this is the last chance:
+		// a second bounce, a smash dropping out of the window, or the ball getting away.
+		lastChance := b.Bounced && b.vz < 0 && b.Z < 1.5 || overhead && b.vz < 0 && b.Z < 6.5 ||
+			receding && dist > 3
+		behind := (b.Y-p.Y)*p.Sign > 1
+		if p.I == 0 && canAuto && !lastChance && behind {
 			continue
 		}
 		if p.I == 0 && canAuto && g.waitForATP(p, in) {

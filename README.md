@@ -16,7 +16,9 @@ Profiles are passwordless. Anyone using the same browser profile can select a pl
 
 ### Controls
 
-Auto Hit and Run start enabled. Auto Footwork starts disabled, so you control movement with WASD.
+Auto Hit and Run start enabled. Auto Footwork starts disabled, so you control movement with WASD. On touch screens it starts enabled.
+
+Auto Hit waits until the ball is level with you or in front, and Auto Footwork drops back behind the bounce of a lob. The ring around your player shows paddle reach and turns yellow when a swing would connect.
 
 - `W` `A` `S` `D` — Move manually. Press `F` to toggle auto footwork. Hold `Shift` to run or check Run for continuous sprinting.
 - Arrow keys or mouse — Aim for one shot. Up goes deeper, down goes closer to the net. Auto aim returns after contact. Press `R` to cancel your aim early.

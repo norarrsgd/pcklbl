@@ -19,6 +19,8 @@ type Player struct {
 	HitX, HitY, HitZ float64
 	advance          bool
 	momentum         float64
+	reach            float64
+	ramp             float64
 }
 type Ball struct {
 	Point
@@ -26,10 +28,14 @@ type Ball struct {
 	Z, Tx, Ty           float64
 	Last, Shots, Chaser int
 	Bounced             bool
+	lob                 bool
 	vx, vy, vz, age     float64
 }
 type Game struct {
-	CanSmash               bool
+	CanSmash bool
+	// CanHit: a swing pressed now would reach the ball. Press: seconds left on that swing.
+	CanHit                 bool
+	Press                  float64
 	Career                 [2]Record
 	Mode                   int
 	Ranked                 bool
@@ -47,7 +53,6 @@ type Game struct {
 	Ball                   Ball
 	Target                 Point
 	Best, Rallies, Faults  int
-	Press                  float64
 	wait                   float64
 }
 type Input struct {
@@ -234,14 +239,18 @@ func (g *Game) Step(in Input) {
 				}
 			}
 		case "live":
-			g.Press = .48
+			g.Press = swingWindow
 		}
 	}
 	for left := min(in.Dt, .05) * .77; left > 0 && g.Phase == "live"; left -= 1.0 / 120 {
 		g.tick(min(left, 1.0/120), in)
 	}
+	if g.Phase == "between" || g.Phase == "over" {
+		g.coast(clamp(in.Dt, 0, .05) * .77)
+	}
 	b := g.Ball
 	p := g.Players[0]
 	g.CanSmash = g.Phase == "live" && b.Last >= 2 && b.Y > .12 && b.overhead() &&
-		math.Hypot(p.X-b.X, p.Y-b.Y) <= 3.35 && rules.Contact(b.Shots, 0, g.Receiver, b.Bounced, p.Clear) == ""
+		math.Hypot(p.X-b.X, p.Y-b.Y) <= reach && rules.Contact(b.Shots, 0, g.Receiver, b.Bounced, p.Clear) == ""
+	g.CanHit = g.Phase == "live" && g.reachable(p, in)
 }

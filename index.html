@@ -23,9 +23,10 @@
       <label><input type="radio" name="format" value="1">Doubles</label>
     </fieldset>
     <p id="record" role="status">Loading career…</p>
+    <button id="resetRatings" type="button" disabled>Reset rankings</button>
     <button id="ranked" value="ranked" disabled>Play ranked</button>
     <button id="practice" value="practice" disabled>Practice</button>
-    <p>Practice won’t change your rating.</p>
+    <p>Local game ratings only. Practice won’t change your rating.</p>
     <details><summary>How to play</summary>
       <p>Move with WASD. Aim with the arrow keys or mouse. Auto hit and Run start on. Press H for manual swings with Space or F for automatic footwork.</p>
       <p>Use 1–5 for Drive, Dink, Lob, Smash and Drop. Only the serving side scores. First to 11 wins by two.</p>
@@ -85,7 +86,7 @@
 <aside>
 <header><b><i>◍</i> PCKLBL</b><button id="career">Career ↗</button></header>
 <div class="meta" id="meta"></div>
-<div id="shots"><button data-s="Drive">Drive</button><button data-s="Dink">Dink</button><button data-s="Lob">Lob</button><button data-s="Smash">Smash</button><button data-s="Drop">Drop</button></div>
+<div id="shots"><button data-s="Drive">Drive<kbd>1</kbd></button><button data-s="Dink">Dink<kbd>2</kbd></button><button data-s="Lob">Lob<kbd>3</kbd></button><button data-s="Smash">Smash<kbd>4</kbd></button><button data-s="Drop">Drop<kbd>5</kbd></button></div>
 <div id="options">
   <label><input type="checkbox" checked id="autoHit"> Auto hit</label>
   <label><input type="checkbox" checked id="run"> Run</label>
@@ -99,7 +100,7 @@
 <p><kbd>WASD</kbd> Move · <kbd>F</kbd> Auto footwork<br><kbd>← ↑ ↓ →</kbd> Aim · <kbd>R</kbd> Reset aim<br><kbd>Mouse</kbd> Aim · click court to hit<br><kbd>Space</kbd> Swing · <kbd>1–5</kbd> Shot<br><kbd>Shift</kbd> Run · <kbd>H</kbd> Auto hit<br><kbd>Esc</kbd> Pause / change match</p>
 </aside>
 </main>
-</div><dialog><article></article><button id="homeButton">Main menu</button><button id="close">Resume</button></dialog>
+</div><dialog><article></article><button id="homeButton">Main menu</button><button id="close" autofocus>Resume</button></dialog>
 <dialog id="createPlayer" aria-labelledby="createTitle">
   <form>
     <h2 id="createTitle">New player</h2>

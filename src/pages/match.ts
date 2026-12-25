@@ -16,6 +16,8 @@ export async function play() {
   const audio = courtAudio(document.querySelector<HTMLInputElement>('#sound')!)
   const dialog = document.querySelector('dialog')!
   let player: Profile
+  // Touch screens have no WASD, so the game has to do the footwork there.
+  if (matchMedia('(pointer: coarse)').matches) document.querySelector<HTMLInputElement>('#assist')!.checked = true
   let frame = step({ Start: true })
 
   const input = controls(canvas, dialog, pause, () => frame.Target)
@@ -24,26 +26,20 @@ export async function play() {
     input.reset()
     showCareer(dialog, frame, store.available)
   }
-  function start(mode: number, practice: boolean, resetRatings = false) {
+  function start(mode: number, practice: boolean) {
     audio.enable()
     input.reset()
-    frame = step({ Start: true, Career: player.career, Mode: mode, Practice: practice, ResetRatings: resetRatings })
+    frame = step({ Start: true, Career: player.career, Mode: mode, Practice: practice })
     scoreboard(frame, autoHit)
   }
   document.querySelector<HTMLButtonElement>('#pause')!.onclick = pause
-  document.querySelector<HTMLButtonElement>('#career')!.onclick = pause
+  // Career lives on the main menu; the match stays paused behind it.
+  document.querySelector<HTMLButtonElement>('#career')!.onclick = () => {
+    input.reset()
+    menu.show(frame.Phase !== 'over')
+  }
   dialog.querySelector('article')!.onclick = e => {
     if (!(e.target instanceof HTMLButtonElement)) return
-    if (e.target.id === 'resetRatings') {
-      if (!confirm('Reset singles and doubles for ' + player.name + ' and restart the match? Wins, losses and best rallies will stay.')) return
-      start(frame.Mode, !frame.Ranked, true)
-      void store.save(player, frame.Career).catch(() => {
-        store.available = false
-        alert('The reset only applies to this session. Browser storage failed.')
-      })
-      showCareer(dialog, frame, store.available)
-      return
-    }
     const mode = Number(e.target.dataset.mode)
     start(mode % 2, mode >= 2)
     dialog.close()
@@ -90,6 +86,12 @@ export async function play() {
     game ??= new Phaser.Game({
       type: Phaser.CANVAS, canvas, parent: canvas.parentElement!, width: courtWidth, height: courtHeight,
       scene: Park, banner: false, audio: { noAudio: true }, input: { mouse: false, touch: false, keyboard: false }
+    })
+  }, () => {
+    frame = step({ Start: true, Career: player.career, ResetRatings: true })
+    void store.save(player, frame.Career).catch(() => {
+      store.available = false
+      alert('The reset only applies to this session. Browser storage failed.')
     })
   })
   playerPicker(store, selected => {

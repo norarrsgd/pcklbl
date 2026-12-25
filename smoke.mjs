@@ -180,7 +180,8 @@ const form={querySelector:()=>format,querySelectorAll:()=>[]}
 const resume={hidden:true,focus(){}}
 document.querySelector=selector=>selector==='#setup'?form:resume
 const starts=[]
-const menu=mainMenu(()=>reset.Career,(mode,practice)=>starts.push([mode,practice]))
+let resets=0
+const menu=mainMenu(()=>reset.Career,(mode,practice)=>starts.push([mode,practice]),()=>resets++)
 assert.ok(menu.visible)
 assert.deepEqual(starts,[])
 for(const mode of [0,1]){
@@ -200,6 +201,15 @@ for(const mode of [0,1]){
     assert.ok(resume.hidden)
   }
 }
+
+// Resetting from the menu asks first and drops the paused match.
+menu.show(true)
+globalThis.confirm=()=>false
+fields.resetRatings.onclick()
+assert.ok(resets===0&&!resume.hidden)
+globalThis.confirm=()=>true
+fields.resetRatings.onclick()
+assert.ok(resets===1&&resume.hidden)
 
 // Storage contract with a legacy career and two family profiles.
 const {openProfiles}=await import('./src/game/storage.ts')
@@ -254,7 +264,7 @@ const {playerPicker}=await import('./src/components/profiles.ts')
 const buttons=[{disabled:true},{disabled:true}]
 form.querySelectorAll=()=>buttons
 let active
-const lobby=mainMenu(()=>active?.career,()=>assert.fail('unexpected match'))
+const lobby=mainMenu(()=>active?.career,()=>assert.fail('unexpected match'),()=>assert.fail('unexpected reset'))
 assert.ok(buttons.every(button=>button.disabled))
 const picker={options:[{}],add(option){this.options.push(option)}}
 const add={}, nickname={value:'Robby',focus(){}}

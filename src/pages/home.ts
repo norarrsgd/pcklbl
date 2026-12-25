@@ -1,22 +1,28 @@
 import type { Career } from '../game/engine'
 
-export function mainMenu(career: () => Career | undefined, enter: (mode: number, practice: boolean) => void) {
+export function mainMenu(career: () => Career | undefined, enter: (mode: number, practice: boolean) => void, reset: () => void) {
   const home = document.getElementById('home')!
   const match = document.getElementById('match')!
   const form = document.querySelector<HTMLFormElement>('#setup')!
   const resume = document.querySelector<HTMLButtonElement>('#resume')!
   const mode = () => Number(form.querySelector<HTMLInputElement>('input:checked')!.value)
 
+  const resetRatings = document.getElementById('resetRatings') as HTMLButtonElement
   function record() {
-    const rank = career()?.[mode()]
-    form.querySelectorAll<HTMLButtonElement>('#ranked,#practice').forEach(button => button.disabled = !rank)
-    if (!rank) {
-      document.getElementById('record')!.textContent = 'Select or create a player to start.'
-      return
-    }
-    const rating = rank.N > rank.ResetAt ? rank.R.toFixed(3) : 'Unrated'
-    document.getElementById('record')!.textContent =
-      rating + ' · ' + rank.W + ' wins · ' + (rank.N - rank.W) + ' losses'
+    const ranks = career()
+    form.querySelectorAll<HTMLButtonElement>('#ranked,#practice').forEach(button => button.disabled = !ranks)
+    resetRatings.disabled = !ranks
+    document.getElementById('record')!.textContent = ranks ? ranks.map((r, i) => (i ? 'Doubles' : 'Singles') + ' · ' +
+      (r.N > r.ResetAt ? r.R.toFixed(3) : 'NR') + ' · ' + r.W + 'W ' + (r.N - r.W) + 'L · Best rally ' + r.Best).join('\n') :
+      'Select or create a player to start.'
+  }
+  resetRatings.onclick = () => {
+    if (!confirm('Reset singles and doubles rankings for ' + document.getElementById('playerName')!.textContent + '? Wins, losses and best rallies will stay.' +
+      (resume.hidden ? '' : ' The paused match will be discarded.'))) return
+    // A paused match still holds the old rankings, so it cannot be resumed.
+    resume.hidden = true
+    reset()
+    record()
   }
   function openCourt() {
     home.hidden = true

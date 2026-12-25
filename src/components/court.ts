@@ -65,7 +65,7 @@ export function court(canvas: HTMLCanvasElement) {
     ctx.fillStyle = '#12353844'
     ctx.fill()
     rect(left, netY - 48, right - left, 48, '#10344044')
-    for (let x = left; x < right; x += 9) rect(x, netY - 48, 2, 48, '#17383a99')
+    for (let x = left; x < right; x += 9) rect(x + ripple(x), netY - 48, 2, 48, '#17383a99')
     for (let y = netY - 48; y <= netY; y += 8) rect(left, y, right - left, 2, '#17383a99')
     ctx.beginPath()
     ctx.moveTo(left, netY - 51)
@@ -81,23 +81,74 @@ export function court(canvas: HTMLCanvasElement) {
     }
   }
   const person = athletes(ctx)
+  // Short-lived feedback for contacts, keyed off the sounds the engine reports.
+  let effects: { kind: 'hit' | 'smash' | 'bounce'; x: number; y: number; scale: number; born: number }[] = []
+  let trail: { x: number; y: number; scale: number }[] = []
+  let shake = { x: 0, born: -1e9 }, now = 0
+  const ripple = (x: number) => {
+    const age = (now - shake.born) / 450
+    return age < 1 ? Math.sin(age * 30) * 5 * (1 - age) * Math.max(0, 1 - Math.abs(x - shake.x) / 160) : 0
+  }
+  function burst() {
+    effects = effects.filter(e => now - e.born < (e.kind === 'bounce' ? 380 : 220))
+    for (const e of effects) {
+      const age = (now - e.born) / (e.kind === 'bounce' ? 380 : 220)
+      const alpha = Math.round(255 * (1 - age)).toString(16).padStart(2, '0')
+      if (e.kind === 'bounce') {
+        ctx.beginPath()
+        ctx.ellipse(e.x, e.y, (10 + 30 * age) * e.scale, (5 + 13 * age) * e.scale, 0, 0, Math.PI * 2)
+        ctx.lineWidth = 3
+        ctx.strokeStyle = white + alpha
+        ctx.stroke()
+        continue
+      }
+      const size = (e.kind === 'smash' ? 56 : 28) * e.scale
+      for (let i = 0; i < 8; i++) {
+        const angle = i * Math.PI / 4 + .2, inner = size * (.35 + age * .6), outer = size * (.75 + age * .7)
+        line(e.x + Math.cos(angle) * inner, e.y + Math.sin(angle) * inner,
+          e.x + Math.cos(angle) * outer, e.y + Math.sin(angle) * outer, (i % 2 ? white : lime) + alpha, 5 * e.scale * (1 - age) + 1)
+      }
+      oval(e.x, e.y, size * .4 * (1 - age), size * .4 * (1 - age), white + alpha)
+    }
+  }
+  function banner(m: Frame) {
+    const parts = m.Message.split(' · ')
+    const yours = m.Message.endsWith('Your rally')
+    rect(courtWidth / 2 - 360, 500, 720, 120, '#102f33e6')
+    rect(courtWidth / 2 - 360, 500, 720, 8, yours ? lime : '#ff633b')
+    label(parts[0].toUpperCase(), courtWidth / 2, 562, white, 46)
+    label(parts.slice(1).join(' · '), courtWidth / 2, 600, yours ? lime : '#ffb59f', 26)
+  }
+  function ballAt(x: number, y: number, scale: number) {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(scale, scale)
+    oval(0, 0, 14, 14, ink)
+    oval(0, 0, 12, 12, '#a4bf1e')
+    oval(-1, -2, 10.5, 10, lime)
+    oval(-5, -6, 3, 2, white)
+    for (const [u, v] of [[-6, 2], [1, -2], [7, 2], [0, 7]]) oval(u, v, 1.6, 1.8, '#617f21')
+    ctx.restore()
+  }
   background()
   return function draw(m: Frame) {
+    now = performance.now()
     const { Players: players, Ball: ball, Phase: phase } = m
     ctx.drawImage(park, 0, 0)
     if (phase === 'ready') {
       const left = m.Side > 0 ? -10 : 0
       zone(left, m.Team ? 7 : -22, left + 10, m.Team ? 22 : -7, '#dcff5538')
     }
-    if (phase === 'live' && ball.Last >= 2 && (ball.Chaser === 0 || m.CanSmash)) {
-      const p = players[0]
-      const legal = ball.Bounced || (ball.Shots > 2 && p.Clear)
-      const close = Math.hypot(p.X - ball.X, p.Y - ball.Y) < 5.5 && ball.Z < 7
-      ctx.beginPath()
+    if (phase === 'live' && ball.Last >= 2 && (ball.Chaser === 0 || m.CanHit || m.CanSmash)) {
+      // The ring is the paddle's real reach; lime means a swing now connects.
+      const p = players[0], ready = m.CanHit || m.CanSmash
       const { x, y, scale } = project(p.X, p.Y)
-      ctx.ellipse(x, y, 44 * scale, 19 * scale, 0, 0, Math.PI * 2)
-      ctx.lineWidth = 6
-      ctx.strokeStyle = m.CanSmash || legal && close ? lime : white
+      ctx.beginPath()
+      ctx.ellipse(x, y, 3.35 * 34 * scale, 3.35 * 14.8 * scale * scale, 0, 0, Math.PI * 2)
+      ctx.fillStyle = ready ? '#e2ff4433' : '#ffffff14'
+      ctx.fill()
+      ctx.lineWidth = ready ? 6 : 3
+      ctx.strokeStyle = ready ? lime : '#fffce699'
       ctx.stroke()
       if (!ball.Bounced) {
         const bounce = project(ball.Tx, ball.Ty)
@@ -111,22 +162,31 @@ export function court(canvas: HTMLCanvasElement) {
     const over = phase === 'between' || phase === 'over'
     const winner = over ? (m.Message.endsWith('Your rally') ? 0 : 1) : -1
     const mood = (team: number): Mood => winner < 0 ? '' : team === winner ? 'win' : 'lose'
-    players.forEach(p => { if (p.Team) person(p, ball, phase === 'live', m.Press, mood(p.Team)) })
-    net()
-    players.forEach(p => { if (!p.Team) person(p, ball, phase === 'live', m.Press, mood(p.Team)) })
+    // Before a serve the ball rests in the server's free (left) hand.
+    const server = players.find(p => p.I === m.Server)
+    const held = phase === 'ready' && server ? -1.15 * server.Sign : 0
     // A missed smash can travel behind the camera before its second bounce.
-    if (ball.Y >= cameraY) return
-    const { x, y, scale } = project(ball.Shots ? ball.X : ball.X + 1.15, ball.Y)
-    const height = y - 17 * ball.Z * scale
-    oval(x, y, 13 * scale, 6 * scale, '#10233677')
-    ctx.save()
-    ctx.translate(x, height)
-    ctx.scale(scale, scale)
-    oval(0, 0, 14, 14, ink)
-    oval(0, 0, 12, 12, '#a4bf1e')
-    oval(-1, -2, 10.5, 10, lime)
-    oval(-5, -6, 3, 2, white)
-    for (const [u, v] of [[-6, 2], [1, -2], [7, 2], [0, 7]]) oval(u, v, 1.6, 1.8, '#617f21')
-    ctx.restore()
+    const visible = ball.Y < cameraY
+    const ground = visible ? project(ball.X + held, ball.Y) : { x: 0, y: 0, scale: 0 }
+    const air = { x: ground.x, y: ground.y - 17 * ball.Z * ground.scale, scale: ground.scale }
+    for (const sound of m.Sounds ?? []) {
+      if (!visible) break
+      if (sound === 'bounce') effects.push({ kind: 'bounce', ...ground, born: now })
+      else if (sound === 'net') shake = { x: ground.x, born: now }
+      else effects.push({ kind: sound === 'smash' ? 'smash' : 'hit', ...air, born: now })
+    }
+    trail = phase === 'live' && visible ? [...trail.slice(-6), air] : []
+    if (visible) oval(ground.x, ground.y, 13 * ground.scale, 6 * ground.scale, '#10233677')
+
+    // Draw from the far fence to the camera so the net and bodies hide what is behind them.
+    const scene = players.map(p => ({ depth: p.Y, draw: () => person(p, ball, phase === 'live', m.Press, mood(p.Team)) }))
+    scene.push({ depth: 0, draw: net })
+    if (visible) scene.push({ depth: ball.Y, draw: () => {
+      trail.forEach((t, i) => oval(t.x, t.y, 10 * t.scale * i / trail.length, 10 * t.scale * i / trail.length, ball.Smash ? '#ff9a3c66' : '#e2ff4433'))
+      ballAt(air.x, air.y, air.scale)
+    } })
+    scene.sort((a, b) => a.depth - b.depth).forEach(item => item.draw())
+    burst()
+    if (over) banner(m)
   }
 }
