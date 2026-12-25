@@ -44,7 +44,7 @@ func (g *Game) cpu(p *Player) (Point, string) {
 	if kind == "Soft" {
 		y = 5
 	}
-	return Point{x + noise()*spread, -p.Sign * (y + noise()*spread*1.8)}, kind
+	return Point{x + noise()*spread, -p.Sign * max(.4, y+noise()*spread*1.8)}, kind
 }
 func (g *Game) strike(p *Player, kind string) {
 	b := &g.Ball
@@ -75,6 +75,8 @@ func (g *Game) strike(p *Player, kind string) {
 	}
 	// Solve the ballistic arc in feet with gravity 32 ft/s².
 	t := max(math.Hypot(dx, dy)/62, .32, math.Sqrt(max(0, (clearance-b.Z*(1-fraction))/(16*fraction*(1-fraction)))))
+	// Very short targets cannot produce a high lob. Let those shots hit the net.
+	t = min(t, 1.85)
 	*b = Ball{Point: b.Point, Z: b.Z, vx: dx / t, vy: dy / t, vz: 16*t - b.Z/t, Tx: dest.X, Ty: dest.Y, Last: p.I, Shots: b.Shots + 1}
 	b.Chaser = g.Receiver
 	if b.Shots > 1 {

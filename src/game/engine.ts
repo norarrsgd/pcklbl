@@ -1,0 +1,33 @@
+import '../../generated/wasm_exec.js'
+import binary from '../../generated/game.wasm?url&inline'
+
+export interface Point { X: number; Y: number }
+export interface Player extends Point { I: number; Team: number; Sign: number; Swing: number; Clear: boolean }
+export interface Rank { R: number; N: number; W: number; Best: number }
+export type Career = [Rank, Rank]
+export interface Frame {
+  Career: Career
+  Mode: number
+  Ranked: boolean
+  Opp: number; Before: number; Rival: string
+  Phase: 'ready' | 'live' | 'between' | 'over'
+  Message: string; Score: [number, number]
+  Server: number; Team: number; Side: number
+  Players: Player[]; Target: Point
+  Ball: Point & { Z: number; Tx: number; Ty: number; Last: number; Shots: number; Chaser: number; Bounced: boolean }
+  Rallies: number; Best: number; Faults: number
+}
+export interface Command {
+  Start?: boolean; Mode?: number; Practice?: boolean; Career?: Career
+  Hit?: boolean; Manual?: boolean; Shot?: string; Aim?: Point; DX?: number; DY?: number; Dt?: number
+}
+declare const Go: new () => { importObject: WebAssembly.Imports; run(instance: WebAssembly.Instance): Promise<void> }
+declare function parkStep(command: string): string
+
+export async function loadEngine() {
+  const go = new Go()
+  const bytes = await (await fetch(binary)).arrayBuffer()
+  const { instance } = await WebAssembly.instantiate(bytes, go.importObject)
+  void go.run(instance)
+  return (command: Command): Frame => JSON.parse(parkStep(JSON.stringify(command)))
+}

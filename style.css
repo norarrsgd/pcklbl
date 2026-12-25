@@ -1,0 +1,45 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f6f5ec;color:#132f33;font:16px system-ui,sans-serif}
+header,main,.score,.score div,#shots{display:flex;align-items:center}
+header{padding:12px 5%;border-bottom:2px solid;gap:24px}
+header b,h1,strong{font:1000 italic 30px/1 Arial,sans-serif;letter-spacing:-2px}
+i,h1 span{color:#ed5933}
+header span,.eyebrow,.meta,small{font:bold 12px monospace;letter-spacing:1px}
+button{cursor:pointer;background:transparent;border:1.5px solid #132f33;border-radius:9px;font:bold 15px system-ui;color:inherit;padding:10px 16px;touch-action:manipulation}
+button:hover,button.active,#close{background:#132f33;color:white}
+header button{margin-left:auto}
+main{justify-content:center;gap:5vw;padding:2vh 3vw}
+section{width:min(68vh,64vw,760px)}
+.score{justify-content:space-between;font-weight:800;height:54px}
+.score div{gap:9px}
+.score div:last-child em{background:#5952be}
+em{background:coral;width:12px;height:12px;border-radius:50%}
+small{letter-spacing:0;color:#466568}
+.field{position:relative}
+canvas{display:block;width:100%!important;height:auto!important;border:2px solid;border-radius:20px;touch-action:none;cursor:crosshair}
+#pause{position:absolute;right:3%;top:3%;background:#fffdf0;color:#132f33}
+#message{text-align:center;padding:12px 0;font-weight:700;min-height:55px}
+aside{width:min(300px,25vw)}
+h1{font-size:clamp(45px,5vw,80px);letter-spacing:-.075em;margin:15px 0}
+.meta{margin:18px 0;letter-spacing:0}
+#shots{gap:6px}
+#shots button{flex:1;padding:10px 2px}
+#hit{width:100%;background:#d6fa53;color:#132f33;font-size:18px;margin-top:12px;box-shadow:0 4px #132f33}
+p,label{font-size:14px;line-height:1.8}
+#hint{min-height:55px}
+hr{border:none;border-top:1px solid #b3bcb1;margin:20px 0}
+kbd{background:#e4e7da;padding:2px 6px;border-radius:4px}
+dialog{border:2px solid;border-radius:18px;color:inherit;background:#fffef6;width:min(430px,94vw);padding:24px}
+dialog::backdrop{background:#09252a99}
+dialog button{margin:5px 4px 4px 0}
+@media(max-width:760px){
+header span,aside h1,aside>.eyebrow{display:none}
+header{padding:6px 4%}
+main{display:block;padding:0 3vw}
+section,aside{width:min(94vw,54vh);margin:auto}
+.score{font-size:14px;height:40px}
+.score div{gap:4px}
+#message{font-size:14px;padding:5px;min-height:30px}
+.meta{margin:4px 0 8px}
+#hint{margin:10px 0}
+}

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PCKLBL · Park Circuit</title>
+<link rel="stylesheet" href="style.css">
+<header><b><i>◍</i> PCKLBL</b><span>PARK CIRCUIT</span><button id="career">Career ↗</button></header>
+<main>
+<section>
+<div class="score"><div><em></em> You <small id="you"></small></div><strong id="points"></strong><div><small id="them"></small> <span id="name"></span> <em></em></div></div>
+<div class="field">
+<canvas width="960" height="1080" aria-label="Pickleball court. You play from the bottom. Aim on the far court and press Space to hit."></canvas>
+<button id="pause" aria-label="Pause game">Ⅱ</button>
+</div>
+<div id="message" role="status"></div>
+</section>
+<aside>
+<div class="eyebrow">01 &nbsp; / &nbsp; MUNICIPAL COURTS</div>
+<h1>Juniper<br>Park<span>.</span></h1>
+<div class="meta" id="meta"></div>
+<div id="shots"><button data-s="Drive">Drive</button><button data-s="Soft">Soft</button><button data-s="Lob">Lob</button></div>
+<button id="hit">Serve</button>
+<p id="hint"></p>
+<hr>
+<div class="eyebrow">COURT GUIDE</div>
+<p><kbd>WASD</kbd> Move manually<br><kbd>Mouse</kbd> Aim · click court to hit<br><kbd>Space</kbd> Swing · <kbd>1 2 3</kbd> Shot<br><kbd>Esc</kbd> Pause / change match</p>
+<label><input type="checkbox" checked id="assist"> Auto footwork</label>
+</aside>
+</main>
+<dialog><article></article><button id="close">Resume</button></dialog>
+<script type="module" src="/src/main.ts"></script>
+</html>

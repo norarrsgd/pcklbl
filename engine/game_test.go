@@ -264,3 +264,15 @@ func TestPracticeIsolation(t *testing.T) {
 		t.Fatalf("session stats: best=%d rallies=%d", g.Best, g.Rallies)
 	}
 }
+
+func TestShortLobCannotHangAboveCourt(t *testing.T) {
+	g := newGame(t, 0, true, nil)
+	g.Step(Input{Hit: true, Shot: "Lob", Aim: &Point{X: -5, Y: -.41}})
+	for range 60 {
+		g.Step(Input{Dt: .05})
+		if g.Phase == "between" {
+			return
+		}
+	}
+	t.Fatalf("short lob still live: %+v", g.Ball)
+}
