@@ -86,7 +86,7 @@ func (g *Game) doublesCover(p *Player) Point {
 	} else {
 		x = min(8, max(x+4.5, mate.X+5))
 	}
-	y := 20.
+	y := serveDepth
 	if p.advance || g.Ball.Shots >= 3 {
 		y = 8.3
 	}

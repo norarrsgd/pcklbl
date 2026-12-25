@@ -109,6 +109,9 @@ func (g *Game) start(in Input) {
 	}
 	g.ready()
 }
+
+const serveDepth = 23.5 // 1.5 feet behind the baseline
+
 func (g *Game) ready() {
 	g.Phase = "ready"
 	g.Released, g.ServeReady, g.DropServe = false, false, false
@@ -146,14 +149,8 @@ func (g *Game) ready() {
 		if i != g.Server && i != g.Receiver {
 			p.X *= -1
 		}
-		switch {
-		case i == g.Server:
-			p.Y = 23.5
-		case i == g.Receiver:
-			p.Y = 21
-		case team == t:
-			p.Y = 22
-		default:
+		p.Y = serveDepth
+		if team != t && i != g.Receiver {
 			p.Y = 8.4
 			p.advance = true
 		}

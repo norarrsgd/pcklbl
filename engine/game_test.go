@@ -28,6 +28,36 @@ func serverX(g *Game) float64 {
 	return math.NaN()
 }
 
+func TestServeFormation(t *testing.T) {
+	for mode := range 2 {
+		g := newGame(t, mode, true, nil)
+		for team := range 2 {
+			g.Team = team
+			g.ready()
+			for i := range g.Players {
+				p := &g.Players[i]
+				if p.Team != team && p.I != g.Receiver {
+					if y := math.Abs(p.Y); y <= 7 || y > 9 {
+						t.Errorf("receiver's partner at y=%v", p.Y)
+					}
+				} else if math.Abs(p.Y) <= 22.4 {
+					t.Errorf("mode %d serving team %d: player %d starts at y=%v", mode, team, p.I, p.Y)
+				}
+			}
+			g.Ball = Ball{Shots: 1, Last: g.Server, Chaser: g.Receiver, age: .5}
+			for i := range g.Players {
+				p := &g.Players[i]
+				if p.Team == team {
+					g.footwork(p, Input{}, .5)
+					if math.Abs(p.Y) <= 22.4 {
+						t.Errorf("mode %d: player %d stepped in before the return at y=%v", mode, p.I, p.Y)
+					}
+				}
+			}
+		}
+	}
+}
+
 func TestSinglesRotation(t *testing.T) {
 	g := newGame(t, 0, true, nil)
 	if len(g.Players) != 2 || g.Server != 0 || g.Receiver != 2 || serverX(g) != 5 {

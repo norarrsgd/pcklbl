@@ -333,7 +333,9 @@ func (g *Game) footwork(p *Player, in Input, dt float64) {
 				p.move(dest.X, dest.Y, speed, dt)
 			} else {
 				y := 20.
-				if p.advance {
+				if b.Shots == 1 {
+					y = serveDepth
+				} else if p.advance {
 					y = 8.3
 				}
 				p.move(0, p.Sign*y, speed, dt)

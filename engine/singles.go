@@ -36,12 +36,11 @@ func (g *Game) singlesShot(skill, read, change, lateral, depth float64) (Point, 
 	return Point{x + lateral*spread, y + depth*spread*1.5}, kind
 }
 
-// Shade toward the line after a wide shot. Stay back on serve until
-// the return bounces. Close behind a drop or a deep drive.
+// Shade toward the line after a wide shot. Close behind a drop or a deep drive.
 func (p *Player) singlesRecovery(b *Ball, skill, dt float64) {
 	y := 17.
 	if b.Shots == 1 {
-		y = 21
+		y = serveDepth
 	} else if p.advance || b.Ty > 20-skill*3 {
 		y = 8.4
 	}
