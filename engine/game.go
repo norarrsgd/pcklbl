@@ -5,6 +5,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"pcklbl/rating"
+	"pcklbl/rules"
 )
 
 type Record = rating.Record
@@ -19,17 +20,20 @@ type Player struct {
 }
 type Ball struct {
 	Point
+	Smash               bool
 	Z, Tx, Ty           float64
 	Last, Shots, Chaser int
 	Bounced             bool
 	vx, vy, vz, age     float64
 }
 type Game struct {
+	CanSmash               bool
 	Career                 [2]Record
 	Mode                   int
 	Ranked                 bool
 	Opp, Before            float64
-	Rival, Phase, Message  string
+	Names                  [4]string
+	Phase, Message         string
 	Score                  [2]int
 	Team, Server, Receiver int
 	Side                   float64
@@ -41,16 +45,19 @@ type Game struct {
 	Target                 Point
 	Best, Rallies, Faults  int
 	swing                  float64
+	wait                   float64
 }
 type Input struct {
-	Start       bool
-	Mode        int
-	Practice    bool
-	Career      *[2]Record
-	Hit, Manual bool
-	Shot        string
-	Aim         *Point
-	DX, DY, Dt  float64
+	Start        bool
+	Mode         int
+	Practice     bool
+	Career       *[2]Record
+	ResetRatings bool
+	Hit, Manual  bool
+	AutoHit, Run bool
+	Shot         string
+	Aim          *Point
+	DX, DY, Dt   float64
 }
 
 func noise() float64                { return rand.Float64()*2 - 1 }
@@ -64,11 +71,19 @@ func (g *Game) start(in Input) {
 		if r.R < 2 || r.R > 8 || r.N < 0 || r.W < 0 || r.W > r.N || r.Best < 0 {
 			career[i] = Record{R: 3}
 		}
+		if in.ResetRatings {
+			career[i].R = 3
+			career[i].ResetAt = career[i].N
+		} else if r.ResetAt < 0 || r.ResetAt > r.N {
+			career[i].ResetAt = 0
+		}
 	}
 	mode := in.Mode & 1
 	rank := career[mode]
 	names := [...]string{"Mika", "Rafa", "Jules", "Kai", "Inez", "Ari", "Remy", "Tess"}
-	*g = Game{Career: career, Mode: mode, Ranked: !in.Practice, second: mode == 1, Before: rank.R, Opp: clamp(rank.R+noise()*.24, 2, 8), Rival: names[rank.N%len(names)]}
+	i := rank.N % len(names)
+	*g = Game{Career: career, Mode: mode, Ranked: !in.Practice, second: mode == 1, Before: rank.R, Opp: clamp(rank.R+noise()*.24, 2, 8),
+		Names: [4]string{"You", names[(i+2)%len(names)], names[i], names[(i+1)%len(names)]}}
 	g.ready()
 }
 func (g *Game) ready() {
@@ -89,7 +104,10 @@ func (g *Game) ready() {
 			g.Message += "–1"
 		}
 	}
-	g.Message += " · " + []string{"You serve", "Partner serves", g.Rival + " serves", "Opponent serves"}[g.Server]
+	g.Message += " · " + g.Names[g.Server] + " serve"
+	if g.Server != 0 {
+		g.Message += "s"
+	}
 	g.Players = nil
 	for i := 0; i < 4; i++ {
 		if g.Mode == 0 && i%2 == 1 {
@@ -168,6 +186,15 @@ func (g *Game) Step(in Input) {
 		g.start(in)
 		in.Aim = nil
 	}
+	if in.AutoHit && !in.Hit && (g.Phase == "between" || g.Phase == "ready") {
+		g.wait += clamp(in.Dt, 0, .05)
+		if g.wait >= 1 {
+			in.Hit = true
+		}
+	}
+	if !in.AutoHit || in.Hit {
+		g.wait = 0
+	}
 	if in.Hit && g.Phase == "between" {
 		g.ready()
 		in.Hit = false
@@ -179,12 +206,18 @@ func (g *Game) Step(in Input) {
 		if g.Players[1+g.Mode].X > 0 {
 			g.Target.X = -6
 		}
-		if in.Shot == "Soft" {
+		if in.Shot == "Dink" {
 			g.Target.Y = -5
 		}
 	}
 	if in.Aim != nil && in.Aim.Y <= -.4 && in.Aim.Y >= -25 && math.Abs(in.Aim.X) <= 20 {
 		g.Target = *in.Aim
+	}
+	if in.Shot == "Drop" && g.Ball.Shots > 0 {
+		g.Target.Y = -4.5
+		if in.Aim != nil {
+			g.Target.Y = clamp(in.Aim.Y, -6.8, -2)
+		}
 	}
 	if in.Hit {
 		switch g.Phase {
@@ -203,4 +236,8 @@ func (g *Game) Step(in Input) {
 	for left := min(in.Dt, .05) * .77; left > 0 && g.Phase == "live"; left -= 1.0 / 120 {
 		g.tick(min(left, 1.0/120), in)
 	}
+	b := g.Ball
+	p := g.Players[0]
+	g.CanSmash = g.Phase == "live" && b.Last >= 2 && b.Y > .12 && b.overhead() &&
+		math.Hypot(p.X-b.X, p.Y-b.Y) <= 3.35 && rules.Contact(b.Shots, 0, g.Receiver, b.Bounced, p.Clear) == ""
 }

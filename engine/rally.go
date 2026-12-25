@@ -21,7 +21,7 @@ func (g *Game) cpu(p *Player) (Point, string) {
 	x := -5 * g.Side
 	if g.Ball.Shots > 0 {
 		if g.Ball.Shots > 1 && g.Ball.Z < 3.3 && rand.Float64() < .25+skill*.55 {
-			kind = "Soft"
+			kind = "Dink"
 		}
 		near := true
 		for _, q := range g.Players {
@@ -41,11 +41,16 @@ func (g *Game) cpu(p *Player) (Point, string) {
 		}
 	}
 	y := 17.0
-	if kind == "Soft" {
+	if kind == "Dink" {
+		if math.Abs(g.Ball.X) > 3 && math.Abs(g.Ball.Y) < 11 && rand.Float64() < .25+skill*.4 {
+			return Point{-math.Copysign(9.4+noise()*.5, g.Ball.X), -p.Sign * (4 + noise())}, kind
+		}
 		y = 5
 	}
 	return Point{x + noise()*spread, -p.Sign * max(.4, y+noise()*spread*1.8)}, kind
 }
+func (b Ball) overhead() bool { return b.Z >= 5.5 && b.Z <= 9 }
+
 func (g *Game) strike(p *Player, kind string) {
 	b := &g.Ball
 	serve := b.Shots == 0
@@ -61,14 +66,46 @@ func (g *Game) strike(p *Player, kind string) {
 	dest := g.Target
 	if p.I != 0 {
 		dest, kind = g.cpu(p)
+		if b.overhead() {
+			kind = "Smash"
+		}
 	}
+	smash := !serve && kind == "Smash" && b.overhead()
 	dx, dy := dest.X-b.X, dest.Y-b.Y
 	fraction := -b.Y / dy
+	crossing := math.Abs(b.X + fraction*dx)
+	shot := "Open rally"
 	clearance := 3.65
-	if kind == "Lob" {
+	switch {
+	case smash:
+		shot = "Overhead smash"
+	case kind == "Lob":
 		clearance = 13
-	} else if kind == "Soft" {
+	case kind == "Drop" && !serve:
+		clearance = 4.6
+		shot = "Drop"
+		if b.Shots == 2 {
+			shot = "Third-shot drop"
+		}
+	case kind == "Dink":
 		clearance = 4.1
+		if math.Abs(dest.Y) <= 7 && math.Abs(dest.X) <= 10 {
+			switch {
+			case b.Shots == 2:
+				shot = "Third-shot drop"
+			case math.Abs(b.Y) > 11:
+				shot = "Drop"
+			case b.X*dest.X < 0 && math.Abs(dx) >= 6:
+				shot = "Crosscourt dink"
+				clearance = 3.7
+			default:
+				shot = "Dink"
+			}
+		}
+	case !serve && crossing > 11 && math.Abs(dest.X) <= 10 && math.Abs(dest.Y) <= 22:
+		shot = "ATP"
+	case !b.Bounced && math.Abs(p.X) > 10.4 && math.Abs(p.Y) <= 7:
+		shot = "Erne"
 	}
 	if p.I != 0 {
 		clearance += noise() * (1 - g.skill(p)) * 1.05
@@ -77,7 +114,15 @@ func (g *Game) strike(p *Player, kind string) {
 	t := max(math.Hypot(dx, dy)/62, .32, math.Sqrt(max(0, (clearance-b.Z*(1-fraction))/(16*fraction*(1-fraction)))))
 	// Very short targets cannot produce a high lob. Let those shots hit the net.
 	t = min(t, 1.85)
+	if smash {
+		// A flat overhead aimed too short can hit the net.
+		t = max(.18, math.Hypot(dx, dy)/86)
+	} else if shot == "ATP" {
+		// A shot outside the post need not climb to net height.
+		t = max(.22, math.Hypot(dx, dy)/52)
+	}
 	*b = Ball{Point: b.Point, Z: b.Z, vx: dx / t, vy: dy / t, vz: 16*t - b.Z/t, Tx: dest.X, Ty: dest.Y, Last: p.I, Shots: b.Shots + 1}
+	b.Smash = smash
 	b.Chaser = g.Receiver
 	if b.Shots > 1 {
 		best := math.Inf(1)
@@ -91,13 +136,13 @@ func (g *Game) strike(p *Player, kind string) {
 		}
 	}
 	p.Swing = .25
-	p.advance = !serve && (g.Mode == 1 || kind == "Soft" || math.Abs(p.Y) < 13)
+	p.advance = !serve && (g.Mode == 1 || kind == "Dink" || kind == "Drop" || math.Abs(p.Y) < 13)
 	g.swing = 0
 	g.Message = "Let it bounce · Serve"
 	if b.Shots == 2 {
 		g.Message = "Let it bounce · Return"
 	} else if b.Shots > 2 {
-		g.Message = fmt.Sprintf("Open rally · %d shots", b.Shots)
+		g.Message = fmt.Sprintf("%s · %d shots", shot, b.Shots)
 	}
 }
 func (b Ball) landing(side float64) string { return rules.Landing(b.Tx, b.Ty, side, b.Shots == 1) }
@@ -108,8 +153,12 @@ func (p *Player) move(x, y, speed, dt float64) {
 }
 func (g *Game) footwork(p *Player, in Input, dt float64) {
 	b := &g.Ball
+	pace := 23.0
+	if p.I == 0 && in.Run {
+		pace = 30
+	}
 	if p.I == 0 && (in.Manual || in.DX != 0 || in.DY != 0) {
-		p.move(p.X+in.DX, p.Y+in.DY, 23, dt)
+		p.move(p.X+in.DX, p.Y+in.DY, pace, dt)
 		return
 	}
 	if p.I != b.Chaser {
@@ -121,14 +170,18 @@ func (g *Game) footwork(p *Player, in Input, dt float64) {
 			if p.advance {
 				y = 8.3
 			}
-			p.move(x, p.Sign*y, 15, dt)
+			speed := 15.0
+			if p.I == 0 && in.Run {
+				speed = pace
+			}
+			p.move(x, p.Sign*y, speed, dt)
 		}
 		return
 	}
 	delay, speed := .26-.22*g.skill(p), 12+13*g.skill(p)
 	if p.I == 0 {
 		delay = .06
-		speed = 23
+		speed = pace
 	}
 	if b.age <= delay {
 		return
@@ -137,6 +190,10 @@ func (g *Game) footwork(p *Player, in Input, dt float64) {
 	if b.Bounced && p.I == 0 {
 		x = b.X
 		y = max(1, b.Y*p.Sign+1)
+	} else if b.Shots > 2 && !b.Bounced && b.Z > 9 && (p.I != 0 || in.Shot == "Smash") {
+		// Move under a descending lob before it reaches paddle height.
+		until := (b.vz + math.Sqrt(b.vz*b.vz+64*(b.Z-8))) / 32
+		x, y = b.X+b.vx*until, max(8, (b.Y+b.vy*until)*p.Sign)
 	} else if b.Shots > 2 && !b.Bounced && math.Abs(p.Y) < min(math.Abs(b.Ty), 15) {
 		y = max(8, math.Abs(p.Y))
 		x = b.X + (p.Sign*y-b.Y)*b.vx/b.vy
@@ -152,9 +209,15 @@ func (g *Game) tick(dt float64, in Input) {
 	b.Y += b.vy * dt
 	b.Z += b.vz*dt - 16*dt*dt
 	b.vz -= 32 * dt
-	if old*b.Y <= 0 && math.Abs(b.X) <= 11 && b.Z < 2.83+math.Abs(b.X)*.017 {
-		g.finish(b.Last, "Net")
-		return
+	if old*b.Y < 0 || b.Y == 0 && old != 0 {
+		// Check the exact crossing, including shots passing close to a post.
+		back := b.Y / b.vy
+		x := math.Abs(b.X - b.vx*back)
+		z := b.Z - b.vz*back - 16*back*back
+		if x <= 11 && z < 2.83+x*.017 {
+			g.finish(b.Last, "Net")
+			return
+		}
 	}
 	if b.Z <= 0 {
 		if b.Bounced {
@@ -185,18 +248,20 @@ func (g *Game) tick(dt float64, in Input) {
 			continue
 		}
 		reach := math.Hypot(p.X-b.X, p.Y-b.Y)
-		if reach < .52 && (in.Manual || in.DX != 0 || in.DY != 0) && b.Z < 5.5 && b.Z > 1.2 && p.I == 0 && g.swing <= 0 {
+		auto := p.I != 0 || in.AutoHit && g.swing <= 0
+		canAuto := auto && p.I == b.Chaser && b.age >= .14 &&
+			(b.Bounced || b.Shots >= 3 && p.Clear && b.landing(g.Side) == "") &&
+			!(b.Bounced && b.Z < 1 && b.vz > 0)
+		if reach < .52 && (in.Manual || in.DX != 0 || in.DY != 0) && b.Z < 5.5 && b.Z > 1.2 && p.I == 0 && g.swing <= 0 && !canAuto {
 			g.finish(0, "Body hit")
 			return
 		}
-		if reach > 3.35 || b.Z > 6.7 || b.Z < .24 {
+		overhead := b.overhead() && (p.I != 0 || in.Shot == "Smash")
+		if reach > 3.35 || (b.Z > 6.7 && !overhead) || b.Z < .24 {
 			continue
 		}
-		if p.I != 0 {
-			if p.I != b.Chaser || (!b.Bounced && (b.Shots < 3 || !p.Clear || b.landing(g.Side) != "")) || b.age < .14 || b.Bounced && b.Z < 1 && b.vz > 0 {
-				continue
-			}
-		} else if g.swing <= 0 || !b.Bounced && b.Shots < 3 && !in.Manual {
+		manualSwing := !auto && g.swing > 0 && (b.Bounced || b.Shots >= 3 || in.Manual)
+		if !canAuto && !manualSwing {
 			continue
 		}
 		g.strike(p, in.Shot)

@@ -276,3 +276,142 @@ func TestShortLobCannotHangAboveCourt(t *testing.T) {
 	}
 	t.Fatalf("short lob still live: %+v", g.Ball)
 }
+
+func TestSmashWindow(t *testing.T) {
+	for _, tc := range []struct {
+		height     float64
+		shot       string
+		hit, smash bool
+	}{
+		{8, "Smash", true, true}, {8, "Drive", false, false}, {9.5, "Smash", false, false}, {3, "Smash", true, false},
+	} {
+		g := live(t, 0)
+		p := player(g, 0)
+		p.Y = 10
+		g.Ball = Ball{Point: p.Point, Z: tc.height, Shots: 4, Last: 2, Chaser: 0, vy: 15}
+		g.Step(Input{})
+		if g.CanSmash != (tc.height == 8) {
+			t.Fatalf("cue at %v: %v", tc.height, g.CanSmash)
+		}
+		g.Step(Input{Dt: .01, Shot: tc.shot, Manual: true, Hit: true})
+		if (g.Ball.Last == 0) != tc.hit || g.Ball.Smash != tc.smash {
+			t.Fatalf("%+v: %+v", tc, g.Ball)
+		}
+		if tc.smash && (g.Ball.vz >= 0 || math.Hypot(g.Ball.vx, g.Ball.vy) < 85) {
+			t.Fatalf("weak overhead %+v", g.Ball)
+		}
+	}
+}
+func TestSmashRespectsFaults(t *testing.T) {
+	for _, tc := range []struct {
+		shots int
+		clear bool
+		fault string
+	}{
+		{2, true, "Two-bounce fault"}, {4, false, "Kitchen volley"},
+	} {
+		g := live(t, 0)
+		p := player(g, 0)
+		p.Clear = tc.clear
+		g.Ball = Ball{Point: p.Point, Z: 8, Shots: tc.shots, Last: 2}
+		g.Step(Input{})
+		if g.CanSmash {
+			t.Fatal("illegal overhead cue")
+		}
+		g.strike(p, "Smash")
+		if !strings.HasPrefix(g.Message, tc.fault) {
+			t.Fatal(g.Message)
+		}
+	}
+}
+
+func TestAdvancedPlacement(t *testing.T) {
+	for _, tc := range []struct {
+		kind     string
+		from, to Point
+		shots    int
+		bounced  bool
+		want     string
+	}{
+		{"Dink", Point{6, 8}, Point{-8, -4}, 4, true, "Crosscourt dink"},
+		{"Dink", Point{6, 8}, Point{8, -4}, 4, true, "Dink"},
+		{"Dink", Point{6, 19}, Point{-8, -4}, 2, true, "Third-shot drop"},
+		{"Drive", Point{11, 4}, Point{2, -14}, 4, false, "Erne"},
+		{"Drive", Point{11, 4}, Point{2, -14}, 4, true, "Open rally"},
+		{"Drive", Point{12, 6}, Point{-9, -16}, 4, true, "Open rally"},
+	} {
+		g := live(t, 0)
+		p := player(g, 0)
+		p.Point = tc.from
+		g.Ball = Ball{Point: tc.from, Z: 2, Shots: tc.shots, Last: 2, Bounced: tc.bounced}
+		g.Target = tc.to
+		g.strike(p, tc.kind)
+		if !strings.HasPrefix(g.Message, tc.want) || g.Ball.Tx != tc.to.X || g.Ball.Ty != tc.to.Y {
+			t.Fatalf("%+v: %s", tc, g.Message)
+		}
+	}
+}
+
+func TestWideBounceToATP(t *testing.T) {
+	for _, side := range []float64{-1, 1} {
+		g := live(t, 0)
+		// Crosscourt ball lands just inside the line and kicks out past the post.
+		g.Ball = Ball{Point: Point{-8 * side, -8}, Z: 2.4, Shots: 4, Last: 2, vx: 17.8 * side, vy: 12, vz: 13.6, Tx: 9.8 * side, Ty: 4}
+		player(g, 0).Point = Point{8 * side, 7.5}
+		for i := 0; i < 154 && g.Phase == "live"; i++ {
+			move := 0.
+			if i >= 130 {
+				move = side
+			}
+			g.tick(1.0/120, Input{Manual: true, DX: move})
+		}
+		if g.Phase != "live" || !g.Ball.Bounced || math.Abs(player(g, 0).X) <= 11 {
+			t.Fatalf("setup failed: %+v", g.Ball)
+		}
+		g.Step(Input{Manual: true, Hit: true, Dt: .01, Shot: "Drive", Aim: &Point{9 * side, -19}})
+		if !strings.HasPrefix(g.Message, "ATP") {
+			t.Fatal(g.Message)
+		}
+		for i := 0; i < 60 && g.Ball.Y > 0; i++ {
+			g.tick(1.0/120, Input{Manual: true})
+		}
+		if g.Phase != "live" || g.Ball.Y > 0 || math.Abs(g.Ball.X) <= 11 || g.Ball.Z >= 2.83 {
+			t.Fatalf("expected low outside pass: %s %+v", g.Message, g.Ball)
+		}
+	}
+}
+
+func TestAutoHitAndDrop(t *testing.T) {
+	g := live(t, 0)
+	p := player(g, 0)
+	p.Y = 18
+	g.Ball = Ball{Point: Point{p.X, 17}, Z: 2, Shots: 2, Last: 2, age: .6, vy: 10, Ty: 19}
+	in := Input{AutoHit: true, Manual: true, Dt: .01, Shot: "Drop", Aim: &Point{3, -18}}
+	g.Step(in)
+	if g.Ball.Shots != 2 || g.Phase != "live" {
+		t.Fatal("auto hit volleyed the return")
+	}
+	g.Ball.Bounced = true
+	g.Step(in)
+	if g.Ball.Shots != 3 || g.Ball.Tx != 3 || g.Ball.Ty < -7 || g.Ball.Ty >= 0 || !strings.HasPrefix(g.Message, "Third-shot drop") || !p.advance {
+		t.Fatalf("drop failed: %s %+v", g.Message, g.Ball)
+	}
+}
+func TestRunAndAutoHitDefaults(t *testing.T) {
+	g := newGame(t, 0, true, nil)
+	for range 25 {
+		g.Step(Input{Dt: .05})
+	}
+	if g.Phase != "ready" {
+		t.Fatal("unexpected automatic serve")
+	}
+	p := player(g, 0)
+	x := p.X
+	g.footwork(p, Input{DX: 1}, .01)
+	walk := p.X - x
+	x = p.X
+	g.footwork(p, Input{DX: 1, Run: true}, .01)
+	if p.X-x <= walk {
+		t.Fatal("run must be faster than walking")
+	}
+}

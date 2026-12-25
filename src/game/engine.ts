@@ -3,23 +3,25 @@ import binary from '../../generated/game.wasm?url&inline'
 
 export interface Point { X: number; Y: number }
 export interface Player extends Point { I: number; Team: number; Sign: number; Swing: number; Clear: boolean }
-export interface Rank { R: number; N: number; W: number; Best: number }
+export interface Rank { R: number; N: number; W: number; Best: number; ResetAt: number }
 export type Career = [Rank, Rank]
 export interface Frame {
   Career: Career
   Mode: number
+  CanSmash: boolean
   Ranked: boolean
-  Opp: number; Before: number; Rival: string
+  Opp: number; Before: number; Names: [string, string, string, string]
   Phase: 'ready' | 'live' | 'between' | 'over'
   Message: string; Score: [number, number]
   Server: number; Team: number; Side: number
   Players: Player[]; Target: Point
-  Ball: Point & { Z: number; Tx: number; Ty: number; Last: number; Shots: number; Chaser: number; Bounced: boolean }
+  Ball: Point & { Smash: boolean; Z: number; Tx: number; Ty: number; Last: number; Shots: number; Chaser: number; Bounced: boolean }
   Rallies: number; Best: number; Faults: number
 }
 export interface Command {
+  ResetRatings?: boolean
   Start?: boolean; Mode?: number; Practice?: boolean; Career?: Career
-  Hit?: boolean; Manual?: boolean; Shot?: string; Aim?: Point; DX?: number; DY?: number; Dt?: number
+  AutoHit?: boolean; Run?: boolean; Hit?: boolean; Manual?: boolean; Shot?: string; Aim?: Point; DX?: number; DY?: number; Dt?: number
 }
 declare const Go: new () => { importObject: WebAssembly.Imports; run(instance: WebAssembly.Instance): Promise<void> }
 declare function parkStep(command: string): string

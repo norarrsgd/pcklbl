@@ -1,7 +1,16 @@
 import type { Frame, Player } from '../game/engine'
+import { netY, project } from './projection.ts'
 export function court(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext('2d')!, ink = '#17383a', white = '#fffce6', lime = '#e2ff44'
-  const X = (x: number) => 480 + x * 26, Y = (y: number) => 540 + y * 18
+  function zone(left: number, far: number, right: number, near: number, color: string) {
+    ctx.beginPath()
+    for (const p of [project(left, far), project(right, far), project(right, near), project(left, near)]) {
+      ctx.lineTo(p.x, p.y)
+    }
+    ctx.closePath()
+    ctx.fillStyle = color
+    ctx.fill()
+  }
   function rect(x: number, y: number, w: number, h: number, c: string) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h) }
   function oval(x: number, y: number, w: number, h: number, c: string) {
     ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(x, y, w, h, 0, 0, Math.PI * 2); ctx.fill()
@@ -34,24 +43,30 @@ export function court(canvas: HTMLCanvasElement) {
       for (let k = 0; k < 3; k++)rect(x + (x === 30 ? 79 : -112) + k * 12, 443, 10, 158, '#f3c183')
       for (let y of [445, 589]) rect(x + (x === 30 ? 76 : -115), y, 40, 6, ink)
     }
-    rect(220, 144, 520, 792, '#265f97')
-    rect(477, 144, 6, 792, white)
-    rect(220, 414, 520, 252, '#48b9b0')
-    for (const y of [144, 414, 666, 936]) rect(217, y - 3, 526, 6, white)
-    for (const x of [217, 737]) rect(x, 141, 6, 798, white)
+    zone(-10, -22, 10, 22, '#265f97')
+    zone(-.11, -22, .11, 22, white)
+    zone(-10, -7, 10, 7, '#48b9b0')
+    for (const y of [-22, -7, 7, 22]) zone(-10, y - .15, 10, y + .15, white)
+    for (const x of [-10, 10]) zone(x - .11, -22.15, x + .11, 22.15, white)
     label('P C K L B L', 480, 1016, '#ffffff66', 32)
     park.getContext('2d')!.drawImage(canvas, 0, 0)
   }
   function net() {
-    rect(194, 540, 572, 14, '#12353844')
-    rect(194, 496, 572, 44, '#10344044')
-    for (let x = 194; x < 766; x += 9)rect(x, 496, 2, 44, '#17383a99')
-    for (let y = 496; y <= 540; y += 8)rect(194, y, 572, 2, '#17383a99')
-    rect(194, 492, 572, 7, white)
-    for (let x of [188, 760]) rect(x, 485, 12, 56, ink)
+    const left = project(-11, 0).x, right = project(11, 0).x
+    rect(left, netY, right - left, 14, '#12353844')
+    rect(left, netY - 48, right - left, 48, '#10344044')
+    for (let x = left; x < right; x += 9) rect(x, netY - 48, 2, 48, '#17383a99')
+    for (let y = netY - 48; y <= netY; y += 8) rect(left, y, right - left, 2, '#17383a99')
+    rect(left, netY - 51, right - left, 6, white)
+    for (const x of [left, right]) rect(x - 6, netY - 55, 12, 56, ink)
   }
   function person(p: Player, ball: Frame["Ball"]) {
-    const x = X(p.X), y = Y(p.Y), c = ['#ff633b', '#ffb24b', '#8972ff', '#e789e1'][p.I]
+    const { x, y, scale } = project(p.X, p.Y)
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(scale, scale)
+    ctx.translate(-x, -y)
+    const c = ['#ff633b', '#ffb24b', '#8972ff', '#e789e1'][p.I]
     const d = p.Sign, hand = ball.X >= p.X ? 1 : -1
     oval(x + 10, y, 34, 10, '#10233666')
     if (!p.I) oval(x, y + 16, 6, 4, lime)
@@ -60,46 +75,52 @@ export function court(canvas: HTMLCanvasElement) {
       oval(x + side * 15, y - 4, 10, 5, white)
     }
     oval(x, y - 30, 23, 26, ink); oval(x, y - 34, 22, 19, c)
-    const py = y - 30 - d * (p.Swing > 0 ? 34 : 8), px = x + hand * 37
+    const overhead = ball.Smash && ball.Last === p.I && p.Swing > 0
+    const py = overhead ? y - 95 : y - 30 - d * (p.Swing > 0 ? 34 : 8), px = x + hand * 37
     line(x + hand * 15, y - 34, px, py, '#f8b678', 11)
-    line(px, py, px + hand * 11, py - d * 13, ink, 7)
-    oval(px + hand * 11, py - d * 13, 13, 16, white)
-    oval(px + hand * 11, py - d * 13, 10, 13, ink)
+    line(px, py, px + hand * 11, py - (overhead ? 13 : d * 13), ink, 7)
+    oval(px + hand * 11, py - (overhead ? 13 : d * 13), 13, 16, white)
+    oval(px + hand * 11, py - (overhead ? 13 : d * 13), 10, 13, ink)
     oval(x, y - 54, 19, 18, '#f3ac6d')
     oval(x, y - 61, 21, 15, ink)
     oval(x, y - 62 - d * 6, 22, 9, c)
     if (d === 1) oval(x, y - 53, 17, 9, ink)
+    ctx.restore()
   }
   background()
   return function draw(m: Frame) {
     const { Players: players, Ball: ball, Phase: phase } = m
     ctx.drawImage(park, 0, 0)
     if (phase === 'ready') {
-      rect(m.Side > 0 ? 223 : 483, 147 + (m.Team ? 522 : 0), 254, 264, '#dcff5538')
+      const left = m.Side > 0 ? -10 : 0
+      zone(left, m.Team ? 7 : -22, left + 10, m.Team ? 22 : -7, '#dcff5538')
     }
-    if (phase === 'live' && ball.Last >= 2 && ball.Chaser === 0) {
+    if (phase === 'live' && ball.Last >= 2 && (ball.Chaser === 0 || m.CanSmash)) {
       const p = players[0]
       const legal = ball.Bounced || (ball.Shots > 2 && p.Clear)
       const close = Math.hypot(p.X - ball.X, p.Y - ball.Y) < 5.5 && ball.Z < 7
       ctx.beginPath()
-      ctx.ellipse(X(p.X), Y(p.Y), 44, 19, 0, 0, Math.PI * 2)
+      const { x, y, scale } = project(p.X, p.Y)
+      ctx.ellipse(x, y, 44 * scale, 19 * scale, 0, 0, Math.PI * 2)
       ctx.lineWidth = 6
-      ctx.strokeStyle = legal && close ? lime : white
+      ctx.strokeStyle = m.CanSmash || legal && close ? lime : white
       ctx.stroke()
       if (!ball.Bounced) {
-        oval(X(ball.Tx), Y(ball.Ty), 12, 7, '#ffffffaa')
+        const bounce = project(ball.Tx, ball.Ty)
+        oval(bounce.x, bounce.y, 12 * bounce.scale, 7 * bounce.scale, '#ffffffaa')
       }
     }
     if ((phase === "ready" && m.Server === 0) || (phase === "live" && ball.Last >= 2)) {
-      const a = m.Target, x = X(a.X), y = Y(a.Y)
-      oval(x, y, 23, 15, '#fff8'); oval(x, y, 17, 10, '#225f96'); oval(x, y, 6, 4, lime)
+      const { x, y, scale } = project(m.Target.X, m.Target.Y)
+      oval(x, y, 23 * scale, 15 * scale, '#fff8'); oval(x, y, 17 * scale, 10 * scale, '#225f96'); oval(x, y, 6 * scale, 4 * scale, lime)
     }
     players.forEach(p => { if (p.Team) person(p, ball) })
     net()
     players.forEach(p => { if (!p.Team) person(p, ball) })
-    const x = X(ball.X), y = Y(ball.Y)
-    oval(x, y, 13, 6, '#10233677')
-    oval(x, y - 17 * ball.Z, 14, 14, ink); oval(x, y - 17 * ball.Z, 11, 11, lime)
-    oval(x - 4, y - 17 * ball.Z - 4, 3, 3, white)
+    const { x, y, scale } = project(ball.X, ball.Y)
+    const height = y - 17 * ball.Z * scale
+    oval(x, y, 13 * scale, 6 * scale, '#10233677')
+    oval(x, height, 14 * scale, 14 * scale, ink); oval(x, height, 11 * scale, 11 * scale, lime)
+    oval(x - 4 * scale, height - 4 * scale, 3 * scale, 3 * scale, white)
   }
 }

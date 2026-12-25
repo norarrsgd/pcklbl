@@ -2,7 +2,7 @@ import type { Career } from './engine'
 
 function valid(value: unknown): value is Career {
   return Array.isArray(value) && value.length === 2 && value.every(r => r && Number.isFinite(r.R) && r.R >= 2 && r.R <= 8 &&
-    [r.N, r.W, r.Best].every(v => Number.isInteger(v) && v >= 0 && v < 2147483647) && r.W <= r.N)
+    [r.N, r.W, r.Best, r.ResetAt ?? 0].every(v => Number.isInteger(v) && v >= 0 && v < 2147483647) && r.W <= r.N)
 }
 export async function openCareer() {
   let db: IDBDatabase | undefined
