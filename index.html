@@ -29,7 +29,7 @@
     <button id="practice" value="practice" disabled>Practice</button>
     <p>Local game ratings only. Practice won’t change your rating.</p>
     <details><summary>How to play</summary>
-      <p>Move with WASD. Aim with the arrow keys or mouse. Auto hit and Run start on. Press H for manual swings with Space or F for automatic footwork.</p>
+      <p>Move with WASD or drag the touch pad. Aim with the arrow keys or mouse. Auto hit and Run start on. Press H for manual swings with Space. Complete all 30 hosted Story chapters to unlock optional auto footwork (F) for ranked and practice.</p>
       <p>Use 1–5 for Drive, Dink, Lob, Smash and Drop. With Auto hit off, tap once to release and again on “Serve now”. Toggle drop serve with B. Hold a direction and press E to jump. Only the serving side scores. First to 11 wins by two.</p>
     </details>
   </form>
@@ -80,6 +80,7 @@
 </div>
 <div class="field">
 <canvas width="1280" height="1080" aria-label="Pickleball court. You play from the bottom. Aim on the far court and press Space to hit."></canvas>
+<div id="movePad" aria-label="Drag to move" role="group">Move</div>
 <button id="pause" aria-label="Pause game">Ⅱ</button>
 </div>
 <div id="message" role="status"></div>
@@ -91,7 +92,7 @@
 <div id="options">
   <label><input type="checkbox" checked id="autoHit"> Auto hit</label>
   <label><input type="checkbox" checked id="run"> Run</label>
-  <label><input type="checkbox" id="assist"> Auto footwork</label>
+  <label><input type="checkbox" id="assist" disabled> <span id="assistLabel">Auto footwork · Locked</span></label>
   <label><input type="checkbox" id="dropServe"> Drop serve</label>
   <label><input type="checkbox" checked id="sound"> Sound</label>
 </div>
@@ -100,7 +101,7 @@
 <p id="hint"></p>
 <hr>
 <div class="eyebrow">COURT GUIDE</div>
-<p><kbd>WASD</kbd> Move · <kbd>F</kbd> Auto footwork<br><kbd>← ↑ ↓ →</kbd> Aim · <kbd>R</kbd> Reset aim<br><kbd>Mouse</kbd> Aim · click court to hit<br><kbd>Space</kbd> Swing · <kbd>1–5</kbd> Shot<br><kbd>Shift</kbd> Run · <kbd>H</kbd> Auto hit<br><kbd>B</kbd> Drop serve · <kbd>E</kbd> Jump<br><kbd>Esc</kbd> Pause / change match</p>
+<p><kbd>WASD</kbd> Move · <kbd>F</kbd> Auto footwork if unlocked<br><kbd>← ↑ ↓ →</kbd> Aim · <kbd>R</kbd> Reset aim<br><kbd>Mouse</kbd> Aim · click court to hit<br><kbd>Space</kbd> Swing · <kbd>1–5</kbd> Shot<br><kbd>Shift</kbd> Run · <kbd>H</kbd> Auto hit<br><kbd>B</kbd> Drop serve · <kbd>E</kbd> Jump<br><kbd>Esc</kbd> Pause / change match</p>
 </aside>
 </main>
 </div><dialog><article></article><button id="homeButton">Main menu</button><button id="close" autofocus>Resume</button></dialog>
@@ -115,5 +116,32 @@
   </form>
 </dialog>
 <dialog id="storyBook" aria-label="Road to Pro"></dialog>
+<dialog id="comic" aria-labelledby="panelTitle">
+  <h2 id="panelTitle"></h2>
+  <div class="closeup">
+    <svg viewBox="0 0 480 148" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <path fill="#ffcfad" d="M70 0H420L350 148H95Z"/>
+      <path fill="#ec876d" d="M65 0H410L367 85 341 25 311 59 293 20 225 74 221 25 126 85Z"/>
+      <g transform="translate(134 58) rotate(7)" id="gaze">
+        <path fill="white" d="M0 0Q60 -8 94 24Q40 68 0 0"/>
+        <ellipse cx="48" cy="17" rx="22" ry="24" fill="#322551"/>
+        <path fill="#a88aff" d="M30 20Q48 37 65 15Q58 48 35 34Z"/>
+        <circle cx="55" cy="11" r="7" fill="white"/>
+        <circle cx="38" cy="25" r="3" fill="white"/>
+        <path fill="#151a34" d="M-16 -11L8 -4 1 -11Q80 -6 97 29Q63 4 9 4L16 16Z M4 -36L105 -5Q51 -11 4 -36"/>
+        <path stroke="#b34e59" stroke-width="3" d="M24 46L14 58M36 47L26 59M48 47L38 59"/>
+      </g>
+      <use href="#gaze" transform="translate(517 -10) scale(-1 1)"/>
+      <path fill="#151a34" d="M0 0H480L424 94 452 22 369 148 391 83 358 119 376 32 345 84 338 15 299 63 315 6 191 100 249 22 110 115 158 45 59 148 80 80 0 127Z"/>
+      <path fill="#7954c5" d="M57 0H172L52 92 125 15 25 71Z M179 0H245L133 73Z M279 0H308L229 64Z M352 0H399L361 58Z"/>
+      <path fill="#d6fa53" d="M77 62L87 85 113 83 94 101 102 126 79 112 57 127 63 101 43 86 70 85Z"/>
+      <path fill="white" d="M0 31L156 45 0 41Z M0 143L201 103 0 132Z M480 20L367 52 480 31Z M480 136L332 116 480 126Z"/>
+    </svg>
+    <b>VEGA</b>
+  </div>
+  <p id="vegaLine"></p>
+  <p><b>YOU</b> <span id="reply"></span></p>
+  <form method="dialog"><button autofocus>Back to court →</button></form>
+</dialog>
 <script type="module" src="/src/main.ts"></script>
 </html>

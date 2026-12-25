@@ -1,3 +1,4 @@
+import { chapters } from '../game/chapters.ts'
 import type { Frame } from '../game/engine'
 
 export function scoreboard(g: Frame, autoHit = false) {
@@ -7,7 +8,7 @@ export function scoreboard(g: Frame, autoHit = false) {
   document.getElementById('partnerRow')!.hidden = !g.Mode
   document.getElementById('opponentRow')!.hidden = !g.Mode
   const games = rank.N - rank.ResetAt
-  const tier = g.Story ? 'STORY ' + (g.Story.Chapter + 1) + '/7' : g.Ranked ? (games < 5 ? 'PLACEMENT ' + (games + 1) + '/5' : 'RANKED') : 'PRACTICE'
+  const tier = g.Story ? 'STORY ' + (g.Story.Chapter + 1) + '/' + chapters.length : g.Ranked ? (games < 5 ? 'PLACEMENT ' + (games + 1) + '/5' : 'RANKED') : 'PRACTICE'
   let hit = g.Phase === 'live' ? 'Swing' : g.Phase === 'settling' ? 'Landing…' : 'Next rally →'
   let hint = autoHit ? 'Auto hit is on. Choose your shot and aim. Press H to switch to manual.' :
     'Swing when your ring turns yellow. Aim at open space or leave an out ball.'

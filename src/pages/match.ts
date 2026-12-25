@@ -4,7 +4,7 @@ import { controls } from '../components/controls'
 import { court } from '../components/court'
 import { scoreboard } from '../components/scoreboard'
 import { showCareer } from './career'
-import { storyBook } from './story'
+import { storyBook, showComic } from './story'
 import { mainMenu } from './home'
 import { loadEngine } from '../game/engine'
 import { openProfiles, type Profile } from '../game/storage'
@@ -18,8 +18,7 @@ export async function play() {
   const audio = courtAudio(document.querySelector<HTMLInputElement>('#sound')!)
   const dialog = document.querySelector('dialog')!
   let player: Profile
-  // Touch screens have no WASD, so the game has to do the footwork there.
-  if (matchMedia('(pointer: coarse)').matches) document.querySelector<HTMLInputElement>('#assist')!.checked = true
+  const comic = document.querySelector<HTMLDialogElement>('#comic')!
   let frame = step({ Start: true })
 
   const input = controls(canvas, dialog, pause, () => frame.Target)
@@ -60,6 +59,7 @@ export async function play() {
     audio.enable()
     input.reset()
     frame = step({ Start: true, Career: player.career, Mode: mode, Practice: practice, Story: story ? player.story : undefined })
+    input.footwork(player, !!frame.Story)
     scoreboard(frame, autoHit)
   }
   document.querySelector<HTMLButtonElement>('#pause')!.onclick = pause
@@ -97,7 +97,7 @@ export async function play() {
       this.draw(frame)
     }
     update(_time: number, delta: number) {
-      if (menu.visible || dialog.open || frame.Phase === 'over') return
+      if (menu.visible || dialog.open || comic.open || frame.Phase === 'over') return
       const previous = frame
       const command = input.read(delta / 1000)
       frame = step({ ...command, Dt: delta / 1000 })
@@ -107,6 +107,11 @@ export async function play() {
       if (autoHit !== command.AutoHit || frame.CanSmash !== previous.CanSmash || frame.Message !== previous.Message || previous.ServeReady !== frame.ServeReady || previous.Released !== frame.Released || previous.DropServe !== frame.DropServe || previous.Phase !== frame.Phase) scoreboard(frame, command.AutoHit)
       autoHit = command.AutoHit
       this.draw(frame)
+      if (frame.Story && frame.Phase === 'between' && previous.Phase !== 'between' &&
+          frame.Score[0] + frame.Score[1] === 5 && previous.Score[0] + previous.Score[1] < 5) {
+        input.reset()
+        showComic(comic, frame.Story.Chapter)
+      }
       if (frame.Phase === 'over') {
         pause()
         if (frame.Ranked || frame.Story) void persist(frame)
@@ -128,6 +133,7 @@ export async function play() {
   playerPicker(store, selected => {
     if (!menu.changePlayer()) return false
     player = selected
+    input.footwork(player)
     document.getElementById('story')!.hidden = !player.story
     menu.record()
     return true

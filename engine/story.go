@@ -20,6 +20,29 @@ var Stages = [...]Stage{
 	{"Jules", "Remy", 4},
 	{"Vega", "Kai", 4.6},
 	{"Vega", "", 5.2},
+	{"Ari", "", 5.3},
+	{"Kai", "Jules", 5.4},
+	{"Rafa", "", 5.5},
+	{"Inez", "", 5.6},
+	{"Remy", "Ari", 5.7},
+	{"Vega", "", 5.8},
+	{"Noa", "", 5.9},
+	{"Jules", "Inez", 6},
+	{"Kai", "", 6.1},
+	{"Ari", "Rafa", 6.2},
+	{"Noa", "Remy", 6.3},
+	{"Vega", "", 6.4},
+	{"Coach Sol", "", 6.5},
+	{"Luz", "Kai", 6.6},
+	{"Inez", "", 6.7},
+	{"Rafa", "Remy", 6.8},
+	{"Luz", "", 6.9},
+	{"Vega", "Kai", 7},
+	{"Noa", "", 7.2},
+	{"Inez", "Rafa", 7.4},
+	{"Luz", "", 7.6},
+	{"Noa", "Luz", 7.8},
+	{"Vega", "", 8},
 }
 
 func (s Story) Stage() (Stage, bool) {
@@ -65,7 +88,7 @@ func (s *Story) Complete(chapter, mode int, score [2]int, best int) bool {
 		return true
 	}
 	s.Coins += 100
-	if best >= 6+s.Chapter*2 {
+	if best >= 6+min(s.Chapter, 7)*2 {
 		s.Coins += 50
 		s.Bonuses++
 	}
@@ -87,5 +110,5 @@ func (g *Game) startStory(s Story) {
 	g.second = g.Mode == 1
 	g.Names = [4]string{"You", s.Partner, stage.Rival, stage.Second}
 	g.Opp = stage.Rating
-	g.Before = 3 + float64(s.Chapter)*.3
+	g.Before = max(3, stage.Rating-.2)
 }

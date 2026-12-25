@@ -91,6 +91,9 @@ func (g *Game) touchingKitchen(p *Player) bool {
 }
 
 func (g *Game) advancePlayers(dt float64, in Input, dead bool) int {
+	if g.Story != nil {
+		in.Manual = true
+	}
 	for i := range g.Players {
 		p := &g.Players[i]
 		if !dead {
@@ -104,6 +107,9 @@ func (g *Game) advancePlayers(dt float64, in Input, dead bool) int {
 		if p.air > 0 || p.momentum && (dead || !steering) {
 			p.glide(dt)
 		} else if !dead {
+			if steering && g.Story != nil && g.Story.Reflexes {
+				p.ramp = max(.5, p.ramp)
+			}
 			g.footwork(p, in, dt)
 			p.velocity = Point{(p.X - before.X) / dt, (p.Y - before.Y) / dt}
 		}

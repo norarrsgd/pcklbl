@@ -100,3 +100,25 @@ aside{width:min(97vw,640px);margin:auto;padding:0 3vw 16px}
 #storyBook summary{cursor:pointer;font-weight:700}
 #storyBook button{width:100%;margin:6px 0}
 #storyBook button:disabled{opacity:.6;cursor:default}
+
+#movePad{display:none}
+@media(any-pointer:coarse){
+  #movePad{display:grid;place-items:center;position:absolute;bottom:3%;left:3%;width:clamp(76px,22vw,110px);aspect-ratio:1;border-radius:50%;border:3px solid #fffce6;background:#143f4299;color:white;font-weight:700;touch-action:none;user-select:none}
+}
+#comic{width:min(540px,94vw);padding:14px;border:4px solid;box-shadow:7px 7px #132f33;border-radius:4px}
+#comic h2{margin:0 0 10px;font:900 italic clamp(18px,5vw,26px) Arial;text-transform:uppercase}
+.closeup{position:relative;background:repeating-conic-gradient(from 6deg at 50% 50%,#ff633b 0 3deg,#ffae5f 3deg 6deg);border:4px solid #132f33;overflow:hidden}
+.closeup svg{display:block;width:100%;height:clamp(90px,22vh,148px)}
+#comic b{display:inline-block;background:#132f33;color:#d6fa53;transform:skew(-10deg);padding:3px 12px;font:900 italic 19px Arial}
+.closeup b{position:absolute;bottom:0;left:5px}
+#comic p{font:700 18px/1.35 system-ui;margin:12px 0}
+#comic #vegaLine{padding:12px 18px;border:2px solid;border-radius:24px;background:white}
+#comic form{text-align:right}
+#comic button{background:#132f33;color:white}
+@media(prefers-reduced-motion:no-preference){
+  #comic[open] .closeup svg{animation:zoom .38s ease-out}
+  #comic[open] p{animation:ink .22s .15s ease-out backwards}
+  #comic[open] p+p{animation-delay:.38s}
+}
+@keyframes zoom{from{transform:scale(1.5) translateX(-8%)}}
+@keyframes ink{from{opacity:0;transform:translateY(6px)}}

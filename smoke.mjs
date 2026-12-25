@@ -59,16 +59,41 @@ const checkbox=id=>({checked:html.match(new RegExp(`<input[^>]*id="${id}"[^>]*>`
 const dropServe=checkbox('dropServe')
 const assist=checkbox("assist"), autoHit=checkbox("autoHit"), run=checkbox("run"), dialog={open:false}
 globalThis.window={addEventListener(){}}
-document.querySelector=selector=>({'#dropServe':dropServe,'#assist':assist,'#autoHit':autoHit,'#run':run}[selector]??{})
+const pad = {setPointerCapture(){}, getBoundingClientRect:()=>({left:0,top:0,width:100,height:100})}
+assert.match(html, /<dialog id="comic"/)
+const comic = {open:false}
+document.querySelector=selector=>({'#comic':comic,'#movePad':pad,'#dropServe':dropServe,'#assist':assist,'#autoHit':autoHit,'#run':run}[selector]??{})
 document.querySelectorAll=()=>[]
 const game=step({Start:true,Practice:true})
 const input=controls(canvas,dialog,()=>{dialog.open=true},()=>game.Target)
 const press=key=>window.onkeydown({key,preventDefault(){}})
 const defaults=input.read()
 assert.ok(defaults.AutoHit && defaults.Run && defaults.Manual)
+for (const progress of [undefined, {Chapter:7}, {Chapter:29}]) {
+  input.footwork({story:progress})
+  press('f')
+  assert.ok(assist.disabled && !assist.checked && input.read().Manual)
+  assist.checked = true
+  assert.ok(input.read().Manual)
+}
+input.footwork({story:{Chapter:30}}, true)
+assert.ok(assist.disabled && !assist.checked)
+input.footwork({story:{Chapter:30}})
 press('f')
 assert.equal(input.read().Manual,false)
+input.footwork({story:{Chapter:30}}) // A different champion opts in separately.
+assert.ok(input.read().Manual && !assist.checked)
 press('f')
+input.footwork({story:{Chapter:0}})
+assert.ok(input.read().Manual && !assist.checked)
+pad.onpointerdown({pointerId:1,clientX:50,clientY:0})
+assert.equal(input.read().DY,-1)
+pad.onlostpointercapture({pointerId:1})
+assert.equal(input.read().DY,0)
+comic.open = true
+press(' ')
+assert.equal(input.read().Hit,false)
+comic.open = false
 press('h')
 run.checked=false
 for(const key of ['w','d','ArrowRight','ArrowUp','2',' '])press(key)
@@ -379,7 +404,7 @@ assert.equal(played[5],played[0])
 assert.equal(created,5)
 
 // Drive campaign navigation without a browser.
-const { storyBook } = await import('./src/pages/story.ts')
+const { storyBook, showComic } = await import('./src/pages/story.ts')
 const { showCareer } = await import('./src/pages/career.ts')
 const book = { showModal(){ this.open = true }, close(){ this.open = false } }
 const storyButton = {}
@@ -402,5 +427,15 @@ assert.match(article.innerHTML, /150 coins/)
 assert.doesNotMatch(article.innerHTML, /data-mode/)
 campaign.Chapter = 7
 showStory()
-assert.match(book.innerHTML, /Tour champion/)
+assert.match(book.innerHTML, /7 \/ 30 WON/)
+assert.match(book.innerHTML, /Play chapter 8/)
+const lines = {}
+for (let chapter = 0; chapter < 30; chapter++) {
+  showComic({querySelector: id => lines[id] ??= {}, showModal(){}}, chapter)
+  assert.ok(lines['#vegaLine'].textContent && lines['#reply'].textContent)
+}
+campaign.Chapter = 30
+showStory()
+assert.match(book.innerHTML, /World champion/)
+assert.match(book.innerHTML, /Auto footwork unlocked/)
 assert.doesNotMatch(book.innerHTML, /playChapter/)

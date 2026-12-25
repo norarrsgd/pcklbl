@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { chapters, bonusTarget } from './src/game/chapters.ts'
 import { hostedProfiles } from './src/game/hosted.ts'
 import './generated/wasm_exec.js'
 
@@ -36,7 +37,8 @@ console.log('Hosted ranked singles, doubles, stale save, reset and reload passed
 const ranked = structuredClone(player.career)
 const choose = action => store.save(player, player.career, undefined, action)
 await assert.rejects(choose('shoes'), /Invalid story/)
-for (let chapter = 0; chapter < 7; chapter++) {
+assert.equal(chapters.length, 30)
+for (const [chapter, [, , draw]] of chapters.entries()) {
   if (chapter === 2) {
     await choose('Tess')
     await assert.rejects(choose('Mika'), /Invalid story/)
@@ -44,10 +46,11 @@ for (let chapter = 0; chapter < 7; chapter++) {
   const game = step({ Start: true, Story: player.story, Career: player.career })
   assert.equal(game.Ranked, false)
   assert.equal(game.Story.Chapter, chapter)
-  assert.equal(game.Mode, Number([2, 4, 5].includes(chapter)))
+  assert.equal(game.Names.slice(2).filter(Boolean).join(' & '), draw)
+  assert.equal(game.Mode, Number(draw.includes(' & ')))
   if (game.Mode) assert.equal(game.Names[1], 'Tess')
   let end = game
-  for (let t = 0; t < 50000 && end.Phase !== 'over'; t++) end = step({ Dt: .05, AutoHit: true, Run: true })
+  for (let t = 0; t < 50000 && end.Phase !== 'over'; t++) end = step({ Dt: .05, Manual: true, AutoHit: true, Run: true })
   assert.equal(end.Phase, 'over')
   assert.deepEqual(end.Career, ranked)
   console.log('Chapter', chapter + 1, end.Names[2], end.Score)
@@ -57,13 +60,13 @@ for (let chapter = 0; chapter < 7; chapter++) {
     assert.equal(player.story.Coins, 0)
   }
   // Guarantee coverage of every unlock even when the simulated player loses.
-  await store.save(player, ranked, { ...end, Score: [11, 5], Best: 20 })
+  await store.save(player, ranked, { ...end, Score: [11, 5], Best: bonusTarget(chapter) })
   assert.equal(player.story.Chapter, chapter + 1)
   if (chapter < 4) await choose(['shoes', 'paddle', 'kit', 'reflexes'][chapter])
   assert.deepEqual((await hostedProfiles()).profiles.get(player.name), player)
 }
 assert.deepEqual(player.career, ranked)
-assert.equal(player.story.Coins, 650)
-assert.equal(player.story.Bonuses, 7)
+assert.equal(player.story.Coins, 4100)
+assert.equal(player.story.Bonuses, 30)
 assert.ok(player.story.Kit && player.story.Reflexes && player.story.Shoes && player.story.Paddle)
 console.log('Campaign, upgrades and ranked isolation passed')

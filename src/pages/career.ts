@@ -1,3 +1,4 @@
+import { bonusTarget } from '../game/chapters.ts'
 import type { Frame } from '../game/engine'
 
 export function showCareer(dialog: HTMLDialogElement, game: Frame, available: boolean) {
@@ -9,7 +10,7 @@ export function showCareer(dialog: HTMLDialogElement, game: Frame, available: bo
     title = `<h2>${won ? 'Victory' : 'Defeat'} · ${Score.join('–')}</h2>
       <p>${Rallies} rallies · Longest ${Best} shots · Your faults ${Faults}</p>`
     if (Story) {
-      const coins = Best >= 6 + Story.Chapter * 2 ? 150 : 100
+      const coins = Best >= bonusTarget(Story.Chapter) ? 150 : 100
       title += won ? 'Chapter won · +' + coins + ' coins' : 'Try this chapter again. Your upgrades stay with you.'
     } else {
       title += Ranked ? '<p>Park rating ' + Before.toFixed(3) + ' → ' + Career[Mode].R.toFixed(3) + '</p>' : 'Practice game'
