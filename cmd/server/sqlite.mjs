@@ -1,4 +1,3 @@
-// One short-lived connection per save operation. Go supplies the SQL and bound values.
 import { DatabaseSync } from 'node:sqlite'
 import { readFileSync } from 'node:fs'
 

@@ -3,7 +3,6 @@ import { chapters, bonusTarget } from './src/game/chapters.ts'
 import { hostedProfiles } from './src/game/hosted.ts'
 import './generated/wasm_exec.js'
 
-// Run against a disposable server. Exercise the actual shipped WASM and client adapter.
 const base = new URL(process.argv[2])
 const request = globalThis.fetch
 globalThis.fetch = (path, options) => request(new URL(path, base), options)
@@ -21,7 +20,6 @@ for (const Mode of [0, 1]) {
   for (let t = 0; t < 30000 && game.Phase !== 'over'; t++) game = step({ Dt: .05, AutoHit: true, Run: true })
   assert.equal(game.Phase, 'over')
   await store.save(player, game.Career, game)
-  // Native and WASM math.Pow can round the final bit differently.
   for (const [index, { R, ...stats }] of player.career.entries()) {
     const { R: predicted, ...expected } = game.Career[index]
     assert.ok(Math.abs(R - predicted) < 1e-12)
@@ -59,7 +57,6 @@ for (const [chapter, [, , draw]] of chapters.entries()) {
     assert.equal(player.story.Losses, 1)
     assert.equal(player.story.Coins, 0)
   }
-  // Guarantee coverage of every unlock even when the simulated player loses.
   await store.save(player, ranked, { ...end, Score: [11, 5], Best: bonusTarget(chapter) })
   assert.equal(player.story.Chapter, chapter + 1)
   if (chapter < 4) await choose(['shoes', 'paddle', 'kit', 'reflexes'][chapter])

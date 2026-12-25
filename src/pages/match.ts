@@ -63,7 +63,6 @@ export async function play() {
     scoreboard(frame, autoHit)
   }
   document.querySelector<HTMLButtonElement>('#pause')!.onclick = pause
-  // Career lives on the main menu; the match stays paused behind it.
   document.querySelector<HTMLButtonElement>('#career')!.onclick = () => {
     input.reset()
     menu.show(frame.Phase !== 'over')

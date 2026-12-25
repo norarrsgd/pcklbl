@@ -47,7 +47,6 @@ func (g *Game) reachable(in Input) bool {
 	if g.Ball.Last < 2 {
 		return false
 	}
-	// Keep the sound buffer, so rehearsed bounces do not allocate every frame.
 	g.Sounds = slices.Grow(g.Sounds, 4)
 	saved := *g
 	var players [4]Player
@@ -60,11 +59,9 @@ func (g *Game) reachable(in Input) bool {
 
 func (g *Game) rehearse(in Input) bool {
 	g.rehearsing = true
-	// Steering can change at any moment, so do not count on running further.
 	in.Manual = in.Manual || in.DX != 0 || in.DY != 0
 	in.DX, in.DY = 0, 0
 	g.Press = swingWindow
-	// Stop just short, so a press on the first cued frame cannot expire on contact.
 	for g.Phase == "live" && g.Press > 4*maxTick {
 		for i := range g.Players {
 			p := &g.Players[i]
@@ -162,7 +159,6 @@ func (g *Game) waitForATP(p *Player, in Input) bool {
 		x, y = math.Abs(b.Tx), b.Ty
 		vx, vy, vz = vx*.57, vy*.57, .65*math.Sqrt(vz*vz+64*b.Z)
 	}
-	// The line from the target through the post bounds the ATP window.
 	slope := (11.6 - dest.X*side) / -dest.Y
 	if vx <= slope*vy {
 		return false
@@ -250,19 +246,15 @@ func (g *Game) strike(p *Player, kind string) {
 	if p.I != 0 {
 		clearance += noise() * (1 - g.skill(p)) * 1.05
 	}
-	// Solve the ballistic arc in feet with gravity 32 ft/s².
 	t := max(math.Hypot(dx, dy)/62, .32, math.Sqrt(max(0, (clearance-b.Z*(1-fraction))/(16*fraction*(1-fraction)))))
-	// Very short targets cannot produce a high lob. Let those shots hit the net.
 	t = min(t, 1.85)
 	if smash {
-		// A flat overhead aimed too short can hit the net.
 		power := 86.0
 		if p.I == 0 && g.Story != nil && g.Story.Paddle {
 			power = 96
 		}
 		t = max(.18, math.Hypot(dx, dy)/power)
 	} else if shot == "ATP" {
-		// A shot outside the post need not climb to net height.
 		t = max(.22, math.Hypot(dx, dy)/52)
 	}
 	*b = Ball{Point: b.Point, Z: b.Z, vx: dx / t, vy: dy / t, vz: 16*t - b.Z/t, Tx: dest.X, Ty: dest.Y, Last: p.I, Shots: b.Shots + 1}
@@ -309,7 +301,6 @@ func (g *Game) footwork(p *Player, in Input, dt float64) {
 		pace += 3
 	}
 	if p.I == 0 && (in.Manual || in.DX != 0 || in.DY != 0) {
-		// A short push-off instead of instant top speed; stopping stays immediate.
 		if in.DX == 0 && in.DY == 0 {
 			p.ramp = 0
 			return
@@ -348,7 +339,6 @@ func (g *Game) footwork(p *Player, in Input, dt float64) {
 		delay = .06
 		speed = pace
 		if !b.lob && math.Abs(p.Y) < 14 {
-			// Assisted footwork leaves room to brake and reset before reaching the line.
 			speed = min(.6*pace, braking*max(0, b.age-delay))
 		}
 	}
@@ -358,14 +348,12 @@ func (g *Game) footwork(p *Player, in Input, dt float64) {
 	x, y := b.Tx+b.vx*.07, math.Abs(b.Ty)+2
 	smashing := p.I != 0 || in.Shot == "Smash"
 	if p.I == 0 && b.lob && !(smashing && !b.Bounced) {
-		// Turn and get behind the bounce instead of chasing the ball from in front.
 		dx, dy := b.dropPoint()
 		x, y = dx, dy*p.Sign+1
 	} else if b.Bounced && p.I == 0 {
 		x = b.X
 		y = max(1, b.Y*p.Sign+1)
 	} else if b.Shots > 2 && !b.Bounced && smashing && (b.Z > 9 || p.I == 0 && b.lob && b.Z > 6) {
-		// Move under a descending lob before it reaches paddle height.
 		until := max(0, (b.vz+math.Sqrt(max(0, b.vz*b.vz+64*(b.Z-8))))/32)
 		x, y = b.X+b.vx*until, max(8, (b.Y+b.vy*until)*p.Sign)
 	} else if b.Shots > 2 && !b.Bounced && math.Abs(p.Y) < min(math.Abs(b.Ty), 15) {
@@ -373,7 +361,6 @@ func (g *Game) footwork(p *Player, in Input, dt float64) {
 		x = b.X + (p.Sign*y-b.Y)*b.vx/b.vy
 	}
 	if !b.Bounced && b.Shots >= 3 && math.Abs(p.Y) >= 8 && math.Abs(b.Ty)+reach >= 8 {
-		// Brake outside the kitchen until the bounce releases the volley restriction.
 		y = max(y, 8)
 		if y < math.Abs(p.Y) {
 			speed = min(speed, math.Sqrt(2*braking*(math.Abs(p.Y)-7.8)))
@@ -419,7 +406,6 @@ func (g *Game) advance(dt float64, in Input) {
 	}
 	if landed {
 		g.Sounds = append(g.Sounds, "bounce")
-		// Bounce first so a dead ball keeps falling and rolling.
 		second := b.Bounced
 		b.bounce()
 		if second {
@@ -474,8 +460,6 @@ func (g *Game) contact(p *Player, in Input) (hit bool, fault string) {
 	if !canAuto && !manualSwing {
 		return false, ""
 	}
-	// Your auto swing waits until the ball is not behind you, unless this is the last chance:
-	// a second bounce, a smash dropping out of the window, or the ball getting away.
 	lastChance := b.Bounced && b.vz < 0 && b.Z < 1.5 || overhead && b.vz < 0 && b.Z < 6.5 ||
 		receding && dist > 3
 	behind := (b.Y-p.Y)*p.Sign > 1

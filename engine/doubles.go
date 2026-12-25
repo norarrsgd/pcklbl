@@ -43,7 +43,6 @@ func (g *Game) doublesTarget(p *Player, roll, variation float64) (Point, string)
 			f := clamp((q.Y-b.Y)/(y-b.Y), 0, 1)
 			space = min(space, math.Hypot(q.X-(b.X+f*(x-b.X)), q.Y-(b.Y+f*(y-b.Y))))
 		}
-		// Less experienced players are less consistent at reading the gap.
 		space += variation * x / wide * (3 - 1.5*skill)
 		if space > score {
 			best, score = Point{x, y}, space
@@ -79,7 +78,6 @@ func (g *Game) doublesChaser() int {
 func (g *Game) doublesCover(p *Player) Point {
 	mate := &g.Players[p.I^1]
 	left := p.X < mate.X || p.X == mate.X && p.I < mate.I
-	// Shift together towards the ball, keeping the other half covered.
 	x := clamp(g.Ball.X*.25, -2, 2)
 	if left {
 		x = max(-8, min(x-4.5, mate.X-5))

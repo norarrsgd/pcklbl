@@ -10,17 +10,14 @@ const kits = [
 const lagoonKit = ['#81efe4', '#009b9b', '#085763', ...kits[0].slice(3)]
 const navy = '#11233a', white = '#fffef5'
 const paths = new Map<string, Path2D>()
-// Sprite units per foot, matching the court projection: across, up and in depth.
 const across = 34, up = 17, deep = 14.8
 const SWING = .25, PRESS = .48
 export type Mood = 'win' | 'lose' | ''
 interface XY { x: number; y: number }
 const mix = (a: XY, b: XY, k: number): XY => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k })
 const clamp = (v: number, low: number, high: number) => Math.max(low, Math.min(high, v))
-// A paddle pose: where the hand is, and which way the paddle points from it.
 interface Pose extends XY { turn: number }
 const pose = (x: number, y: number, dx: number, dy: number): Pose => ({ x, y, turn: Math.atan2(dy, dx) })
-// Turns take the short way round.
 const blend = (a: Pose, b: Pose, k: number): Pose => ({ ...mix(a, b, k),
   turn: a.turn + Math.atan2(Math.sin(b.turn - a.turn), Math.cos(b.turn - a.turn)) * k })
 const PADDLE = 27
@@ -104,7 +101,6 @@ export function athletes(ctx: CanvasRenderingContext2D) {
     const [light, color, dark, skin, shadow, hair] = lagoon ? lagoonKit : kits[p.I]
     const now = performance.now() / 1000
     const near = p.Sign > 0
-    // Everyone keeps the paddle in their right hand; far players face the camera.
     const hand = near ? 1 : -1
     const last = motion.get(p.I)
     const dt = clamp(now - (last?.time ?? now), 0, .05)
@@ -134,13 +130,11 @@ export function athletes(ctx: CanvasRenderingContext2D) {
 
     let lunge = 0, jump = 0, dip = 0
     if (p.Swing > 0) {
-      // Meet the ball where it was struck, hold for a beat, then follow through.
       const u = clamp(1 - p.Swing / SWING, 0, 1)
       const k = clamp((u - .3) / .7, 0, 1)
       const contact = { x: clamp(p.HitX * across, -90, 90), y: clamp(-p.HitZ * up + p.HitY * deep, -150, -16) }
       const overhead = p.HitZ > 5.5 || contact.y < -103
       const forehand = contact.x * hand >= -12
-      // Keep foreshortened strokes visible beside the torso.
       if (overhead) contact.x = hand * Math.max(42, contact.x * hand)
       else if (Math.abs(contact.x) < 48) contact.x = hand * (forehand ? 48 : -48)
       lunge = clamp(contact.x * .42 - hand * 13, -26, 26)
@@ -157,7 +151,6 @@ export function athletes(ctx: CanvasRenderingContext2D) {
       dip = clamp((contact.y + 62) * .22, 0, 9) * (1 - eased)
       if (overhead && ball.Smash && ball.Last === p.I) jump = Math.sin(Math.PI * clamp(u * 1.4, 0, 1)) * 14
     } else if (p.I === 0 && live && press > 0) {
-      // A swing that has not met the ball still has to look like a swing.
       const u = clamp((1 - press / PRESS) / .6, 0, 1)
       const side = ball.X >= p.X ? 1 : -1
       bat = blend(pose(side === hand ? hand * 40 : -hand * 13, -54, side, -.3), pose(side === hand ? -hand * 12 : hand * 37, -71, -side, -.7), u * u * (3 - 2 * u))
@@ -209,12 +202,10 @@ export function athletes(ctx: CanvasRenderingContext2D) {
       ctx.restore()
     }
 
-    // Upper body: everything above the hips moves together.
     const tilt = lean + lunge * .007
     ctx.translate(lunge * .72, hipDrop + breathe - 43)
     ctx.rotate(tilt)
     ctx.translate(0, 43)
-    // Undo the torso transform so leaning doesn't move the paddle off the ball.
     const bx = bat.x - lunge * .72, by = bat.y - hipDrop - breathe + 43
     const grip = {
       x: bx * Math.cos(tilt) + by * Math.sin(tilt),

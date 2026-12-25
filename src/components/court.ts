@@ -26,7 +26,6 @@ export function court(canvas: HTMLCanvasElement) {
   park.width = courtWidth; park.height = courtHeight
   function background() {
     const center = courtWidth / 2
-    // Continuous hardcourt runoff keeps both paths around the posts visible.
     rect(0, 0, courtWidth, courtHeight, '#267b78')
     rect(0, 0, courtWidth, 88, '#195157')
     for (let x = 0; x < courtWidth; x += 14) {
@@ -81,7 +80,6 @@ export function court(canvas: HTMLCanvasElement) {
     }
   }
   const person = athletes(ctx)
-  // Short-lived feedback for contacts, keyed off the sounds the engine reports.
   let effects: { kind: 'hit' | 'smash' | 'bounce'; x: number; y: number; scale: number; born: number }[] = []
   let trail: { x: number; y: number; scale: number }[] = []
   let shake = { x: 0, born: -1e9 }, now = 0
@@ -148,7 +146,6 @@ export function court(canvas: HTMLCanvasElement) {
       zone(left, m.Team ? 7 : -22, left + 10, m.Team ? 22 : -7, '#dcff5538')
     }
     if (phase === 'live' && ball.Last >= 2 && (ball.Chaser === 0 || m.CanHit || m.CanSmash)) {
-      // The ring is the paddle's real reach; lime means a swing now connects.
       const p = players[0], ready = m.CanHit || m.CanSmash
       const { x, y, scale } = project(p.X, p.Y)
       ctx.beginPath()
@@ -170,10 +167,8 @@ export function court(canvas: HTMLCanvasElement) {
     const over = phase === 'between' || phase === 'over'
     const winner = over ? (m.Message.endsWith('Your rally') ? 0 : 1) : -1
     const mood = (team: number): Mood => winner < 0 ? '' : team === winner ? 'win' : 'lose'
-    // Before a serve the ball rests in the server's free (left) hand.
     const server = players.find(p => p.I === m.Server)
     const held = phase === 'ready' && !m.Released && server ? -1.15 * server.Sign : 0
-    // A missed smash can travel behind the camera before its second bounce.
     const visible = ball.Y < cameraY
     const ground = visible ? project(ball.X + held, ball.Y) : { x: 0, y: 0, scale: 0 }
     const air = { x: ground.x, y: ground.y - 17 * ball.Z * ground.scale, scale: ground.scale }
@@ -187,7 +182,6 @@ export function court(canvas: HTMLCanvasElement) {
     if (m.ServeReady && phase === 'ready' && m.Server === 0) oval(air.x, air.y, 21 * air.scale, 21 * air.scale, lime)
     if (visible) oval(ground.x, ground.y, 13 * ground.scale, 6 * ground.scale, '#10233677')
 
-    // Draw from the far fence to the camera so the net and bodies hide what is behind them.
     const scene = players.map(p => ({ depth: p.Y, draw: () => person(p, ball, phase === 'live', m.Press, mood(p.Team), p.I === 0 && m.Story?.Kit) }))
     scene.push({ depth: 0, draw: net })
     if (visible) scene.push({ depth: ball.Y, draw: () => {

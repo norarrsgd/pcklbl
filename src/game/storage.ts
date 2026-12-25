@@ -43,7 +43,7 @@ export async function openProfiles() {
     try {
       legacy = JSON.parse(localStorage.getItem('park-v1') || '[]').map((r: Record<string, number>) =>
         ({ R: r.r, N: r.n, W: r.w, Best: r.best }))
-    } catch { /* Local files can disable storage. */ }
+    } catch { }
   }
   const legacyName = 'Dev Testing'
   const oldKey = key('Player 1')

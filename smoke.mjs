@@ -10,7 +10,6 @@ const go=new Go()
 const {instance}=await WebAssembly.instantiate(bytes,go.importObject)
 void go.run(instance)
 const step=command=>JSON.parse(parkStep(JSON.stringify(command)))
-// Check the renderer contract without opening a browser.
 globalThis.Path2D=class {constructor(path){assert.ok(path.startsWith("M"))}}
 const ctx=new Proxy({}, {get:(_,method)=> (...args)=>{
   if(method==="createLinearGradient"||method==="createRadialGradient")return {addColorStop(){}}
@@ -20,7 +19,6 @@ const ctx=new Proxy({}, {get:(_,method)=> (...args)=>{
 const canvas={getContext:()=>ctx}
 globalThis.document={createElement:()=>canvas}
 const draw=court(canvas)
-// Exercise both camera directions at contact, mid-swing and follow-through.
 const poses=step({Start:true,Mode:1})
 for(const [side,HitZ] of [[2,2],[-2,3],[0,1],[1,8]]){
   for(const Swing of [.25,.09,.01]){
@@ -30,7 +28,6 @@ for(const [side,HitZ] of [[2,2],[-2,3],[0,1],[1,8]]){
     draw(poses)
   }
 }
-// A missed smash can cross the camera plane before its second bounce.
 const smash=step({Start:true,Practice:true})
 smash.Phase='live'
 Object.assign(smash.Ball,{Last:2,Shots:14,Smash:true,Bounced:true,Z:3})
@@ -53,7 +50,6 @@ for (const Mode of [0,1]){
   console.log('WASM game completed',game.Score,game.Rallies,'rallies')
 }
 
-// Drive the same keyboard handlers used by the Phaser page.
 const {controls}=await import('./src/components/controls.ts')
 const checkbox=id=>({checked:html.match(new RegExp(`<input[^>]*id="${id}"[^>]*>`))[0].includes("checked")})
 const dropServe=checkbox('dropServe')
@@ -81,7 +77,7 @@ assert.ok(assist.disabled && !assist.checked)
 input.footwork({story:{Chapter:30}})
 press('f')
 assert.equal(input.read().Manual,false)
-input.footwork({story:{Chapter:30}}) // A different champion opts in separately.
+input.footwork({story:{Chapter:30}})
 assert.ok(input.read().Manual && !assist.checked)
 press('f')
 input.footwork({story:{Chapter:0}})
@@ -188,7 +184,6 @@ for(const Mode of [0,1]){
   console.log('Hands-free game',Mode,frame.Score,frame.Rallies)
 }
 
-// A gravity drop is separate from a rally Drop. The service bounce is consumed on contact.
 let dropped=step({Start:true,Practice:true,DropServe:true,Hit:true})
 for(let i=0;i<60&&!dropped.ServeReady;i++)dropped=step({Dt:1/60})
 assert.ok(dropped.Ball.Bounced && dropped.ServeReady)
@@ -250,7 +245,6 @@ for(const mode of [0,1]){
   }
 }
 
-// Resetting from the menu asks first and drops the paused match.
 menu.show(true)
 globalThis.confirm=()=>false
 fields.resetRatings.onclick()
@@ -259,7 +253,6 @@ globalThis.confirm=()=>true
 fields.resetRatings.onclick()
 assert.ok(resets===1&&resume.hidden)
 
-// Storage contract with a legacy career and two family profiles.
 const {openProfiles}=await import('./src/game/storage.ts')
 const saves=new Map([['career',records]])
 globalThis.indexedDB={open(){
@@ -356,7 +349,6 @@ for(let i=0;i<16;i++){
   draw(rally)
 }
 
-// Both sidelines must leave room for an ATP at the kitchen.
 for(const side of [-1,1]){
   for(let y=0;y<=7;y++){
     const {x,scale}=project(15*side,y)
@@ -364,7 +356,6 @@ for(const side of [-1,1]){
   }
 }
 
-// Verify the offline effects and playback without an audio device.
 const {courtAudio}=await import('./src/game/audio.ts')
 const sound=checkbox('sound')
 const played=[]
@@ -403,7 +394,6 @@ audio.play(['hit'])
 assert.equal(played[5],played[0])
 assert.equal(created,5)
 
-// Drive campaign navigation without a browser.
 const { storyBook, showComic } = await import('./src/pages/story.ts')
 const { showCareer } = await import('./src/pages/career.ts')
 const book = { showModal(){ this.open = true }, close(){ this.open = false } }

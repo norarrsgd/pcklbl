@@ -10,7 +10,6 @@ export function courtAudio(toggle: HTMLInputElement) {
     toggle.title = 'Audio unavailable in this browser'
   }
 
-  // Start from a match or checkbox gesture so autoplay restrictions are respected.
   function enable() {
     if (!toggle.checked) return
     try {

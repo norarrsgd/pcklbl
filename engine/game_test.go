@@ -6,8 +6,6 @@ import (
 	"testing"
 )
 
-// newGame starts a deterministic game: the only randomness in start is Opp,
-// which is overwritten here.
 func newGame(t *testing.T, mode int, practice bool, career *[2]Record) *Game {
 	t.Helper()
 	g := &Game{}
@@ -63,7 +61,7 @@ func TestSinglesRotation(t *testing.T) {
 	if len(g.Players) != 2 || g.Server != 0 || g.Receiver != 2 || serverX(g) != 5 {
 		t.Fatalf("start: players=%d server=%d receiver=%d x=%v", len(g.Players), g.Server, g.Receiver, serverX(g))
 	}
-	g.finish(2, "test") // opponent faults: point to team 0
+	g.finish(2, "test")
 	g.ready()
 	if g.Score != [2]int{1, 0} || g.Server != 0 || serverX(g) != -5 {
 		t.Fatalf("odd score: score=%v server=%d x=%v", g.Score, g.Server, serverX(g))
@@ -72,7 +70,6 @@ func TestSinglesRotation(t *testing.T) {
 		t.Fatalf("singles loss = %q, want Side out", got)
 	}
 	g.ready()
-	// Team 1 has 0 points so serves from its right (positive X from its view).
 	if g.Team != 1 || g.Server != 2 || g.Receiver != 0 || serverX(g) != -5 {
 		t.Fatalf("after side out: team=%d server=%d receiver=%d x=%v", g.Team, g.Server, g.Receiver, serverX(g))
 	}
@@ -91,7 +88,6 @@ func TestDoublesRotation(t *testing.T) {
 	if g.Server != 0 || serverX(g) != -x {
 		t.Fatalf("server should switch sides: server=%d x=%v want %v", g.Server, serverX(g), -x)
 	}
-	// Start-of-game exception: first loss is an immediate side out.
 	if got := g.award(1); got != "Side out" {
 		t.Fatalf("first-server loss = %q, want Side out", got)
 	}
@@ -125,7 +121,7 @@ func TestLineCalls(t *testing.T) {
 		{10, -22, 2, ""},
 		{10.01, -15, 2, "Out"},
 		{0, -22.01, 2, "Out"},
-		{-5, -3, 3, ""}, // kitchen is fine after the serve
+		{-5, -3, 3, ""},
 		{-5, -7, 1, "Short serve"},
 		{-5, -7.01, 1, ""},
 		{5, -15, 1, "Wrong service box"},
@@ -171,7 +167,7 @@ func TestTwoBounceRule(t *testing.T) {
 
 	g = live(t, 1)
 	g.Ball = Ball{Shots: 1, Bounced: true}
-	wrong := 2 + 3 - g.Receiver // the receiver's partner
+	wrong := 2 + 3 - g.Receiver
 	g.strike(player(g, wrong), "Drive")
 	if !strings.HasPrefix(g.Message, "Wrong receiver") {
 		t.Fatalf("wrong receiver: message=%q", g.Message)
@@ -204,7 +200,6 @@ func TestKitchen(t *testing.T) {
 	if g.Phase != "live" || !p.momentum {
 		t.Fatalf("clear volley: phase=%q momentum=%v", g.Phase, p.momentum)
 	}
-	// Momentum carries the volleyer into the kitchen on the next tick.
 	p.Y = 5
 	g.Ball = Ball{Point: Point{0, -15}, Z: 20, Last: 0, Shots: 4, Chaser: 2}
 	g.tick(1.0/120, Input{})
@@ -247,7 +242,7 @@ func TestCareerUpdate(t *testing.T) {
 	if g.Phase != "over" {
 		t.Fatalf("phase=%q", g.Phase)
 	}
-	want := 4 + 2.4*(11.0/16-.5) // k=2.4 for provisional (N<5), expected=.5
+	want := 4 + 2.4*(11.0/16-.5)
 	r := g.Career[0]
 	if math.Abs(r.R-want) > 1e-9 || r.N != 3 || r.W != 2 || r.Best != 7 {
 		t.Fatalf("career = %+v, want R=%v N=3 W=2 Best=7", r, want)
@@ -259,7 +254,6 @@ func TestCareerUpdate(t *testing.T) {
 		t.Fatalf("input career mutated: %+v", in[0])
 	}
 
-	// Established player losing: k=.65, no win credit, rating clamped.
 	g = newGame(t, 1, false, &in)
 	g.Opp = 8
 	g.Team = 1
@@ -271,7 +265,6 @@ func TestCareerUpdate(t *testing.T) {
 		t.Fatalf("doubles career = %+v, want R=%v N=11 W=6", r, want)
 	}
 
-	// Invalid records are reset on start.
 	bad := [2]Record{{R: 9}, {R: 4, N: 1, W: 2}}
 	g = newGame(t, 0, false, &bad)
 	if g.Career != [2]Record{{R: 3}, {R: 3}} {
@@ -392,7 +385,6 @@ func TestAdvancedPlacement(t *testing.T) {
 func TestWideBounceToATP(t *testing.T) {
 	for _, side := range []float64{-1, 1} {
 		g := live(t, 0)
-		// Crosscourt ball lands just inside the line and kicks out past the post.
 		g.Ball = Ball{Point: Point{-8 * side, -8}, Z: 2.4, Shots: 4, Last: 2, vx: 17.8 * side, vy: 12, vz: 13.6, Tx: 9.8 * side, Ty: 4}
 		player(g, 0).Point = Point{8 * side, 7.5}
 		for i := 0; i < 154 && g.Phase == "live"; i++ {
@@ -523,8 +515,6 @@ func TestContactSounds(t *testing.T) {
 	}
 }
 
-// A lob over a player at the kitchen line must be taken in front of them, not
-// swung at from behind while chasing it.
 func TestLobOverKitchenPlayer(t *testing.T) {
 	for _, who := range []int{0, 2} {
 		for _, ty := range []float64{13, 15, 17, 19, 21} {
@@ -559,7 +549,7 @@ func TestSwingCueAndWhiff(t *testing.T) {
 	if !g.CanHit {
 		t.Fatal("no cue for a ball arriving within the swing window")
 	}
-	g.Ball.X += 8 // passes well outside reach
+	g.Ball.X += 8
 	g.Step(Input{Manual: true, Hit: true, Dt: .01})
 	if g.CanHit || g.Press <= 0 || g.Ball.Last != 2 {
 		t.Fatalf("whiff: cue=%v press=%v ball=%+v", g.CanHit, g.Press, g.Ball)
@@ -581,10 +571,8 @@ func TestDeadBallSettles(t *testing.T) {
 	}
 }
 
-// Manual movement is the default: the auto swing must not let a ball drift
-// further behind a player who is not closing on it.
 func TestManualLobContact(t *testing.T) {
-	for _, delay := range []int{-1, 0, 60, 120} { // -1: never move
+	for _, delay := range []int{-1, 0, 60, 120} {
 		for _, ty := range []float64{13, 15, 17, 19} {
 			g := live(t, 0)
 			p := player(g, 0)

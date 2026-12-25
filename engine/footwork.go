@@ -47,7 +47,6 @@ func (p *Player) leap(in Input) {
 		return
 	}
 	if speed == 0 {
-		// Touch users can jump toward the nearer sideline without a keyboard.
 		in.DX, in.DY = math.Copysign(1, p.X), -1
 		speed = math.Sqrt2
 	}

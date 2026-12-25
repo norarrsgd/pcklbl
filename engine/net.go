@@ -15,7 +15,6 @@ func (b Ball) paddleFault(p *Player) string {
 	if !b.crossed(p.Sign) {
 		return "Reached across net"
 	}
-	// A forward stroke sweeps past contact. Above the tape that is legal.
 	if math.Abs(b.X) <= 11 && b.Y*p.Sign <= .5 && b.Z-.35 <= rules.NetHeight(b.X) {
 		return "Paddle touched net"
 	}
@@ -31,7 +30,6 @@ func (g *Game) netContact(p *Player) string {
 			return "Crossed net plane"
 		}
 	}
-	// A missed stroke still sweeps in front of the player.
 	if p.I == 0 && g.Press > 0 && g.Press <= swingWindow-.12 && p.Y < 1.55 && p.Swing == 0 {
 		if math.Abs(p.X) <= 11 && g.Ball.Z < 3.5 {
 			return "Paddle touched net"
@@ -53,7 +51,6 @@ func (g *Game) crossNet() {
 	}
 	g.Sounds = append(g.Sounds, "net")
 	if !post && z >= height {
-		// A tape clip dissipates speed and changes the predicted landing.
 		b.Point = Point{x, 0}
 		b.Z = height + rules.BallRadius
 		b.vx *= .65

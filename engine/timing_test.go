@@ -34,7 +34,6 @@ func TestBounceIndependentOfStep(t *testing.T) {
 	}
 }
 
-// The same ball must fly, clip the tape, bounce and die alike at any frame rate.
 func TestFlightAcrossFrameRates(t *testing.T) {
 	for name, ball := range map[string]Ball{
 		"net":    {Point: Point{0, -6}, Z: 2, vy: 80, vz: 1, Ty: 15},
@@ -49,7 +48,7 @@ func TestFlightAcrossFrameRates(t *testing.T) {
 			player(g, 0).Point = Point{-9, 24}
 			ball.Shots, ball.Last = 4, 2
 			g.Ball = ball
-			for range int(fps / 2) { // a whole number of frames at every rate
+			for range int(fps / 2) {
 				g.Step(Input{Manual: true, Dt: 1 / fps})
 			}
 			if i == 0 {
@@ -57,7 +56,7 @@ func TestFlightAcrossFrameRates(t *testing.T) {
 			}
 			tolerance := 1e-6
 			if name == "net" {
-				tolerance = .05 // the dead ball starts to drop at the end of the step
+				tolerance = .05
 			}
 			if !near(g.Ball, want, tolerance) || g.Message != message {
 				t.Errorf("%s at %v fps: %q %+v, want %q %+v", name, fps, g.Message, g.Ball, message, want)
@@ -91,8 +90,6 @@ func TestContactAcrossFrameRates(t *testing.T) {
 	}
 }
 
-// The cue promises that a press on this frame hits legally, whatever comes first:
-// the net, the bounce, the kitchen line or the end of the swing.
 func TestCueMatchesPress(t *testing.T) {
 	const window = swingWindow - 4*maxTick
 	cued, dark := 0, 0
@@ -119,7 +116,6 @@ func TestCueMatchesPress(t *testing.T) {
 									in := Input{Manual: manual, Shot: "Drive"}
 									g.Step(in)
 									cue := g.CanHit
-									// Step exactly as the rehearsal does.
 									in.Hit, in.Dt = true, maxTick/.77
 									age := 0.
 									for g.Phase == "live" && g.Ball.Last == 2 && age < swingWindow {
@@ -133,7 +129,6 @@ func TestCueMatchesPress(t *testing.T) {
 									} else {
 										dark++
 									}
-									// A press in the last moments may land without a cue.
 									if cue != hit && (cue || age < window-maxTick) {
 										t.Errorf("mode %d manual %v player %v ball %+v: cue %v, hit %v after %.3f: %s", mode, manual, py, b, cue, hit, age, g.Message)
 									}
@@ -156,7 +151,7 @@ func TestCueRespectsNetAndFaults(t *testing.T) {
 		ball Ball
 		cue  bool
 	}{
-		"clears the net": {5, Ball{Point: Point{-5, -4}, Z: 4, vy: 30, Shots: 4, Ty: 12}, false}, // from the kitchen
+		"clears the net": {5, Ball{Point: Point{-5, -4}, Z: 4, vy: 30, Shots: 4, Ty: 12}, false},
 		"over the line":  {9, Ball{Point: Point{-5, -4}, Z: 4, vy: 30, Shots: 4, Ty: 12}, true},
 		"into the net":   {9, Ball{Point: Point{-5, -4}, Z: 2, vy: 30, Shots: 4, Ty: 6}, false},
 		"return volley":  {9, Ball{Point: Point{-5, 3}, Z: 3, vy: 20, Shots: 2, Ty: 12}, false},
@@ -174,11 +169,10 @@ func TestCueRespectsNetAndFaults(t *testing.T) {
 	}
 }
 
-// A press while the ball is in reach counts even if it leaves during the frame.
 func TestPressMeetsVisibleBall(t *testing.T) {
 	for _, ball := range []Ball{
-		{Point: Point{0, 15}, Z: .3, vz: -15, vy: 5, Bounced: true},  // about to bounce twice
-		{Point: Point{0, 18.2}, Z: 3, vy: 60, Bounced: true, Ty: 12}, // passing out of reach
+		{Point: Point{0, 15}, Z: .3, vz: -15, vy: 5, Bounced: true},
+		{Point: Point{0, 18.2}, Z: 3, vy: 60, Bounced: true, Ty: 12},
 	} {
 		g := live(t, 0)
 		p := player(g, 0)
@@ -223,8 +217,8 @@ func TestBufferedPressWaitsForBall(t *testing.T) {
 
 func TestRehearsalLeavesGameAlone(t *testing.T) {
 	for _, ball := range []Ball{
-		{Point: Point{0, -3}, Z: 1, vy: 30},                 // into the net
-		{Point: Point{8, 12}, Z: 1, vy: 10, Tx: 12, Ty: 14}, // lands out
+		{Point: Point{0, -3}, Z: 1, vy: 30},
+		{Point: Point{8, 12}, Z: 1, vy: 10, Tx: 12, Ty: 14},
 		{Point: Point{0, 12}, Z: 3, vy: 10, Ty: 16},
 	} {
 		g := live(t, 1)
@@ -233,7 +227,7 @@ func TestRehearsalLeavesGameAlone(t *testing.T) {
 		ball.Shots, ball.Last = 4, 2
 		g.Ball = ball
 		in := Input{Manual: true, DX: 1, Shot: "Drive"}
-		g.reachable(in) // sizes the sound buffer
+		g.reachable(in)
 		before := *g
 		before.Players = slices.Clone(g.Players)
 		if allocs := testing.AllocsPerRun(20, func() { g.reachable(in) }); allocs != 0 {

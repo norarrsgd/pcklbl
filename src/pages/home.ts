@@ -19,7 +19,6 @@ export function mainMenu(career: () => Career | undefined, enter: (mode: number,
   resetRatings.onclick = () => {
     if (!confirm('Reset singles and doubles rankings for ' + document.getElementById('playerName')!.textContent + '? Wins, losses and best rallies will stay.' +
       (resume.hidden ? '' : ' The paused match will be discarded.'))) return
-    // A paused match still holds the old rankings, so it cannot be resumed.
     resume.hidden = true
     reset()
     record()

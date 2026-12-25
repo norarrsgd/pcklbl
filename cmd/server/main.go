@@ -199,7 +199,6 @@ func routes(db database) http.Handler {
 				return
 			}
 			p, last := games[0].profile, games[0].Last
-			// The same submission after a lost reply must not award a second result.
 			payload, _ := json.Marshal(body)
 			request := action + string(payload)
 			if last == request {

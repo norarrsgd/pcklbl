@@ -1,4 +1,3 @@
-// The net anchors both the elevated baseline camera and its inverse.
 export const cameraY = 72
 export const courtWidth = 1280
 export const courtHeight = 1080

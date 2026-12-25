@@ -272,12 +272,10 @@ func (g *Game) Step(in Input) {
 			g.Players[0].leap(in)
 		}
 		if in.Hit {
-			// Judge the press against the ball the player saw, before it moves on.
 			g.Press = swingWindow
 			g.meet(&g.Players[0], in)
 		}
 	}
-	// Equal steps keep contact timing alike at every frame rate.
 	left := clamp(in.Dt, 0, .05) * .77
 	for steps := math.Ceil(left/maxTick - 1e-9); steps > 0 && g.Phase == "live"; steps-- {
 		dt := left / steps

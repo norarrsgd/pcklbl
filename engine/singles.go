@@ -22,14 +22,12 @@ func (g *Game) singlesShot(skill, read, change, lateral, depth float64) (Point, 
 		case q.Y < 11 && change < .1+.12*skill:
 			kind = "Lob"
 		case b.Z < 3.3 && change < .28+.38*skill || q.Y > 16 && change < .18+.24*skill:
-			// Buy time when stretched, or pull a deep opponent forward.
 			kind, y = "Drop", 5
 			if b.Y > -11 {
 				kind = "Dink"
 			}
 			x *= .9
 		case q.Y < 11 || change > .8:
-			// Pass outside the paddle before the player can close the angle.
 			y = 12
 		}
 	}
