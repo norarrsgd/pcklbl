@@ -1,0 +1,266 @@
+package engine
+
+import (
+	"math"
+	"strings"
+	"testing"
+)
+
+// newGame starts a deterministic game: the only randomness in start is Opp,
+// which is overwritten here.
+func newGame(t *testing.T, mode int, practice bool, career *[2]Record) *Game {
+	t.Helper()
+	g := &Game{}
+	g.Step(Input{Start: true, Mode: mode, Practice: practice, Career: career})
+	g.Opp = g.Career[g.Mode].R
+	if g.Phase != "ready" {
+		t.Fatalf("phase after start = %q, want ready", g.Phase)
+	}
+	return g
+}
+
+func serverX(g *Game) float64 {
+	for _, p := range g.Players {
+		if p.I == g.Server {
+			return p.X
+		}
+	}
+	return math.NaN()
+}
+
+func TestSinglesRotation(t *testing.T) {
+	g := newGame(t, 0, true, nil)
+	if len(g.Players) != 2 || g.Server != 0 || g.Receiver != 2 || serverX(g) != 5 {
+		t.Fatalf("start: players=%d server=%d receiver=%d x=%v", len(g.Players), g.Server, g.Receiver, serverX(g))
+	}
+	g.finish(2, "test") // opponent faults: point to team 0
+	g.ready()
+	if g.Score != [2]int{1, 0} || g.Server != 0 || serverX(g) != -5 {
+		t.Fatalf("odd score: score=%v server=%d x=%v", g.Score, g.Server, serverX(g))
+	}
+	if got := g.award(1); got != "Side out" {
+		t.Fatalf("singles loss = %q, want Side out", got)
+	}
+	g.ready()
+	// Team 1 has 0 points so serves from its right (positive X from its view).
+	if g.Team != 1 || g.Server != 2 || g.Receiver != 0 || serverX(g) != -5 {
+		t.Fatalf("after side out: team=%d server=%d receiver=%d x=%v", g.Team, g.Server, g.Receiver, serverX(g))
+	}
+}
+
+func TestDoublesRotation(t *testing.T) {
+	g := newGame(t, 1, true, nil)
+	if len(g.Players) != 4 || g.Server != 0 || !g.second {
+		t.Fatalf("start: players=%d server=%d second=%v", len(g.Players), g.Server, g.second)
+	}
+	x := serverX(g)
+	if got := g.award(0); got != "Point" {
+		t.Fatalf("serving win = %q", got)
+	}
+	g.ready()
+	if g.Server != 0 || serverX(g) != -x {
+		t.Fatalf("server should switch sides: server=%d x=%v want %v", g.Server, serverX(g), -x)
+	}
+	// Start-of-game exception: first loss is an immediate side out.
+	if got := g.award(1); got != "Side out" {
+		t.Fatalf("first-server loss = %q, want Side out", got)
+	}
+	g.ready()
+	first := g.Server
+	if g.Team != 1 || first/2 != 1 {
+		t.Fatalf("team=%d server=%d", g.Team, first)
+	}
+	if got := g.award(0); got != "Second server" {
+		t.Fatalf("got %q, want Second server", got)
+	}
+	g.ready()
+	if g.Server == first || g.Server/2 != 1 || g.Team != 1 {
+		t.Fatalf("second server=%d first=%d team=%d", g.Server, first, g.Team)
+	}
+	if got := g.award(0); got != "Side out" {
+		t.Fatalf("got %q, want Side out", got)
+	}
+	g.ready()
+	if g.Team != 0 || g.second || !strings.HasPrefix(g.Message, "1–0–1") {
+		t.Fatalf("team=%d second=%v message=%q", g.Team, g.second, g.Message)
+	}
+}
+
+func TestLineCalls(t *testing.T) {
+	cases := []struct {
+		x, y  float64
+		shots int
+		want  string
+	}{
+		{10, -22, 2, ""},
+		{10.01, -15, 2, "Out"},
+		{0, -22.01, 2, "Out"},
+		{-5, -3, 3, ""}, // kitchen is fine after the serve
+		{-5, -7, 1, "Short serve"},
+		{-5, -7.01, 1, ""},
+		{5, -15, 1, "Wrong service box"},
+		{0, -15, 1, ""},
+	}
+	for _, c := range cases {
+		b := Ball{Tx: c.x, Ty: c.y, Shots: c.shots}
+		if got := b.landing(1); got != c.want {
+			t.Errorf("landing(%v,%v,shots=%d) = %q, want %q", c.x, c.y, c.shots, got, c.want)
+		}
+	}
+}
+
+func live(t *testing.T, mode int) *Game {
+	g := newGame(t, mode, true, nil)
+	g.Phase = "live"
+	return g
+}
+
+func player(g *Game, i int) *Player {
+	for k := range g.Players {
+		if g.Players[k].I == i {
+			return &g.Players[k]
+		}
+	}
+	return nil
+}
+
+func TestTwoBounceRule(t *testing.T) {
+	g := live(t, 0)
+	g.Ball = Ball{Shots: 1}
+	g.strike(player(g, 2), "Drive")
+	if g.Score != [2]int{1, 0} || !strings.HasPrefix(g.Message, "Two-bounce fault") {
+		t.Fatalf("return volley: score=%v message=%q", g.Score, g.Message)
+	}
+
+	g = live(t, 0)
+	g.Ball = Ball{Shots: 2}
+	g.strike(player(g, 0), "Drive")
+	if g.Team != 1 || g.Faults != 1 || !strings.HasPrefix(g.Message, "Two-bounce fault") {
+		t.Fatalf("third-shot volley: team=%d faults=%d message=%q", g.Team, g.Faults, g.Message)
+	}
+
+	g = live(t, 1)
+	g.Ball = Ball{Shots: 1, Bounced: true}
+	wrong := 2 + 3 - g.Receiver // the receiver's partner
+	g.strike(player(g, wrong), "Drive")
+	if !strings.HasPrefix(g.Message, "Wrong receiver") {
+		t.Fatalf("wrong receiver: message=%q", g.Message)
+	}
+
+	g = live(t, 0)
+	g.Ball = Ball{Shots: 2, Bounced: true, Point: Point{0, 10}, Z: 2}
+	g.strike(player(g, 0), "Drive")
+	if g.Phase != "live" || g.Ball.Shots != 3 || g.Ball.Last != 0 {
+		t.Fatalf("legal third shot: phase=%q ball=%+v", g.Phase, g.Ball)
+	}
+}
+
+func TestKitchen(t *testing.T) {
+	g := live(t, 0)
+	p := player(g, 0)
+	p.Clear = false
+	g.Ball = Ball{Shots: 3}
+	g.strike(p, "Drive")
+	if !strings.HasPrefix(g.Message, "Kitchen volley") || g.Team != 1 {
+		t.Fatalf("kitchen volley: team=%d message=%q", g.Team, g.Message)
+	}
+
+	g = live(t, 0)
+	p = player(g, 0)
+	p.Y, p.Clear = 8, true
+	g.Ball = Ball{Shots: 3, Point: Point{0, 8}, Z: 2}
+	g.strike(p, "Drive")
+	if g.Phase != "live" || p.momentum != .38 {
+		t.Fatalf("clear volley: phase=%q momentum=%v", g.Phase, p.momentum)
+	}
+	// Momentum carries the volleyer into the kitchen on the next tick.
+	p.Y = 5
+	g.Ball = Ball{Point: Point{0, -15}, Z: 20, Last: 0, Shots: 4, Chaser: 2}
+	g.tick(1.0/120, Input{})
+	if g.Phase != "between" || !strings.HasPrefix(g.Message, "Momentum into kitchen") {
+		t.Fatalf("momentum: phase=%q message=%q", g.Phase, g.Message)
+	}
+}
+
+func TestWinByTwo(t *testing.T) {
+	cases := []struct {
+		score [2]int
+		want  string
+	}{
+		{[2]int{9, 3}, "Point"},
+		{[2]int{10, 3}, "Game"},
+		{[2]int{10, 9}, "Game"},
+		{[2]int{10, 10}, "Point"},
+		{[2]int{11, 11}, "Point"},
+		{[2]int{12, 11}, "Game"},
+	}
+	for _, c := range cases {
+		g := newGame(t, 0, true, nil)
+		g.Score = c.score
+		if got := g.award(0); got != c.want {
+			t.Errorf("award at %v = %q, want %q", c.score, got, c.want)
+		}
+	}
+}
+
+func TestCareerUpdate(t *testing.T) {
+	in := [2]Record{{R: 4, N: 2, W: 1, Best: 3}, {R: 5, N: 10, W: 6, Best: 9}}
+	g := newGame(t, 0, false, &in)
+	if !g.Ranked || g.Before != 4 {
+		t.Fatalf("ranked=%v before=%v", g.Ranked, g.Before)
+	}
+	g.Score = [2]int{10, 5}
+	g.Ball.Shots = 7
+	g.Phase = "live"
+	g.finish(2, "test")
+	if g.Phase != "over" {
+		t.Fatalf("phase=%q", g.Phase)
+	}
+	want := 4 + 2.4*(11.0/16-.5) // k=2.4 for provisional (N<5), expected=.5
+	r := g.Career[0]
+	if math.Abs(r.R-want) > 1e-9 || r.N != 3 || r.W != 2 || r.Best != 7 {
+		t.Fatalf("career = %+v, want R=%v N=3 W=2 Best=7", r, want)
+	}
+	if g.Career[1] != in[1] {
+		t.Fatalf("doubles record changed: %+v", g.Career[1])
+	}
+	if in[0].N != 2 {
+		t.Fatalf("input career mutated: %+v", in[0])
+	}
+
+	// Established player losing: k=.65, no win credit, rating clamped.
+	g = newGame(t, 1, false, &in)
+	g.Opp = 8
+	g.Team = 1
+	g.Score = [2]int{0, 10}
+	g.finish(0, "test")
+	r = g.Career[1]
+	exp := 1 / (1 + math.Pow(10, (8-5.0)/3))
+	if want := 5 + .65*(0-exp); math.Abs(r.R-want) > 1e-9 || r.N != 11 || r.W != 6 {
+		t.Fatalf("doubles career = %+v, want R=%v N=11 W=6", r, want)
+	}
+
+	// Invalid records are reset on start.
+	bad := [2]Record{{R: 9}, {R: 4, N: 1, W: 2}}
+	g = newGame(t, 0, false, &bad)
+	if g.Career != [2]Record{{R: 3}, {R: 3}} {
+		t.Fatalf("invalid career not reset: %+v", g.Career)
+	}
+}
+
+func TestPracticeIsolation(t *testing.T) {
+	in := [2]Record{{R: 4, N: 2, W: 1, Best: 3}, {R: 5, N: 10, W: 6, Best: 9}}
+	g := newGame(t, 0, true, &in)
+	if g.Ranked {
+		t.Fatal("practice game is ranked")
+	}
+	g.Score = [2]int{10, 0}
+	g.Ball.Shots = 20
+	g.finish(2, "test")
+	if g.Phase != "over" || g.Career != in {
+		t.Fatalf("practice changed career: phase=%q career=%+v", g.Phase, g.Career)
+	}
+	if g.Best != 20 || g.Rallies != 1 {
+		t.Fatalf("session stats: best=%d rallies=%d", g.Best, g.Rallies)
+	}
+}
