@@ -4,12 +4,10 @@ import (
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"pcklbl/rating"
 )
 
-type Record struct {
-	R          float64
-	N, W, Best int
-}
+type Record = rating.Record
 type Point struct{ X, Y float64 }
 type Player struct {
 	Point
@@ -81,8 +79,8 @@ func (g *Game) ready() {
 		g.box = g.Score[t] % 2
 	}
 	g.Side = float64((1 - 2*g.box) * (1 - 2*t))
-	g.Server = 2*t + (g.right[t] ^ g.box)
-	g.Receiver = 2*(1-t) + (g.right[1-t] ^ g.box)
+	g.Server = 2*t + g.Mode*(g.right[t]^g.box)
+	g.Receiver = 2*(1-t) + g.Mode*(g.right[1-t]^g.box)
 	g.Message = fmt.Sprintf("%d–%d", g.Score[t], g.Score[1-t])
 	if g.Mode == 1 {
 		if g.second {
@@ -163,16 +161,7 @@ func (g *Game) finish(who int, reason string) {
 	if !g.Ranked {
 		return
 	}
-	r := &g.Career[g.Mode]
-	expected := 1 / (1 + math.Pow(10, (g.Opp-r.R)/3))
-	k := .65
-	if r.N < 5 {
-		k = 2.4
-	}
-	r.R = clamp(r.R+k*(float64(g.Score[0])/float64(g.Score[0]+g.Score[1])-expected), 2, 8)
-	r.N++
-	r.W += 1 - win
-	r.Best = max(r.Best, g.Best)
+	g.Career[g.Mode].Complete(g.Opp, g.Score, g.Best)
 }
 func (g *Game) Step(in Input) {
 	if in.Start || g.Phase == "" {

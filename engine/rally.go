@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"pcklbl/rules"
 )
 
 func (g *Game) skill(p *Player) float64 {
@@ -49,19 +50,11 @@ func (g *Game) strike(p *Player, kind string) {
 	b := &g.Ball
 	serve := b.Shots == 0
 	if !serve {
-		if b.Shots == 1 && p.I != g.Receiver {
-			g.finish(p.I, "Wrong receiver")
+		if fault := rules.Contact(b.Shots, p.I, g.Receiver, b.Bounced, p.Clear); fault != "" {
+			g.finish(p.I, fault)
 			return
 		}
 		if !b.Bounced {
-			if b.Shots < 3 {
-				g.finish(p.I, "Two-bounce fault")
-				return
-			}
-			if !p.Clear {
-				g.finish(p.I, "Kitchen volley")
-				return
-			}
 			p.momentum = .38
 		}
 	}
@@ -105,20 +98,7 @@ func (g *Game) strike(p *Player, kind string) {
 		g.Message = fmt.Sprintf("Open rally · %d shots", b.Shots)
 	}
 }
-func (b Ball) landing(side float64) string {
-	if math.Abs(b.Tx) > 10 || math.Abs(b.Ty) > 22 {
-		return "Out"
-	}
-	if b.Shots == 1 {
-		if math.Abs(b.Ty) <= 7 {
-			return "Short serve"
-		}
-		if b.Tx*side > 0 {
-			return "Wrong service box"
-		}
-	}
-	return ""
-}
+func (b Ball) landing(side float64) string { return rules.Landing(b.Tx, b.Ty, side, b.Shots == 1) }
 func (p *Player) move(x, y, speed, dt float64) {
 	k := min(1, speed*dt/math.Hypot(x-p.X, y-p.Y))
 	p.X = clamp(p.X+(x-p.X)*k, -15, 15)
