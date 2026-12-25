@@ -1,6 +1,6 @@
 module pcklbl
 
-go 1.24
+go 1.27.5
 
 require (
 	pcklbl/rating v0.0.0

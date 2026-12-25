@@ -38,7 +38,7 @@ Auto Hit and Run start enabled. Auto Footwork starts disabled, so you control mo
 
 ### Prerequisites
 
-- Go 1.24+
+- Go 1.27.5+
 - Node.js 26
 
 ### Commands
