@@ -129,50 +129,15 @@ func (g *Game) cpu(p *Player) (Point, string) {
 	if g.Mode == 0 {
 		return g.singlesShot(skill, rand.Float64(), rand.Float64(), noise(), noise())
 	}
-	spread := (1-skill)*2.6 + .4
-	kind := "Drive"
-	x := -5 * g.Side
-	if g.Ball.Shots > 0 {
-		dinkChance := .25 + skill*.55
-		if p.I == 1 && g.Story != nil {
-			if g.Story.Partner == "Tess" {
-				dinkChance = .85
-			} else {
-				dinkChance = .15
-			}
-		}
-		if g.Ball.Shots > 1 && g.Ball.Z < 3.3 && rand.Float64() < dinkChance {
-			kind = "Dink"
-		}
-		near := true
-		for _, q := range g.Players {
-			if q.Team != p.Team && math.Abs(q.Y) >= 10 {
-				near = false
-			}
-		}
-		if near && rand.Float64() < .14 {
-			kind = "Lob"
-		}
-		x = 5 + skill*3
-		// Doubles partners cover the middle. Attack the sideline at the risk of missing wide.
-		if kind == "Drive" {
-			x = 7.3 + skill*2.3
-		}
-		if g.Players[(1-p.Team)*(1+g.Mode)].X > 0 {
-			x = -x
-		}
-		if rand.Float64() > .5+skill*.4 {
-			x = -x
-		}
+	if g.Ball.Shots == 0 {
+		spread := (1-skill)*2.6 + .4
+		return Point{-5*g.Side + noise()*spread, -p.Sign * (17 + noise()*spread*1.8)}, "Drive"
 	}
-	y := 17.0
-	if kind == "Dink" {
-		if math.Abs(g.Ball.X) > 3 && math.Abs(g.Ball.Y) < 11 && rand.Float64() < .25+skill*.4 {
-			return Point{-math.Copysign(9.4+noise()*.5, g.Ball.X), -p.Sign * (4 + noise())}, kind
-		}
-		y = 5
-	}
-	return Point{x + noise()*spread, -p.Sign * max(.4, y+noise()*spread*1.8)}, kind
+	dest, kind := g.doublesTarget(p, rand.Float64(), noise())
+	spread := 2.6 - 1.65*skill
+	dest.X += noise() * spread
+	dest.Y = -p.Sign * max(.4, math.Abs(dest.Y)+noise()*spread*1.25)
+	return dest, kind
 }
 func (b Ball) overhead() bool { return b.Z >= 5.5 && b.Z <= 9 }
 
@@ -306,14 +271,9 @@ func (g *Game) strike(p *Player, kind string) {
 	p.HitX, p.HitY, p.HitZ = b.X-p.X, b.Y-p.Y, b.Z
 	b.Chaser = g.Receiver
 	if b.Shots > 1 {
-		best := math.Inf(1)
-		for _, q := range g.Players {
-			if q.Team != p.Team {
-				if d := math.Hypot(q.X-dest.X, q.Y-dest.Y); d < best {
-					best = d
-					b.Chaser = q.I
-				}
-			}
+		b.Chaser = 2 * (1 - p.Team)
+		if g.Mode == 1 {
+			b.Chaser = g.doublesChaser()
 		}
 	}
 	p.Swing = .25
@@ -364,18 +324,20 @@ func (g *Game) footwork(p *Player, in Input, dt float64) {
 				p.singlesRecovery(b, g.skill(p), dt)
 				return
 			}
-			x, y := 0., 20.
-			if g.Mode == 1 {
-				x = math.Copysign(4, p.X)
-			}
-			if p.advance {
-				y = 8.3
-			}
 			speed := 15.0
 			if p.I == 0 && in.Run {
 				speed = pace
 			}
-			p.move(x, p.Sign*y, speed, dt)
+			if g.Mode == 1 {
+				dest := g.doublesCover(p)
+				p.move(dest.X, dest.Y, speed, dt)
+			} else {
+				y := 20.
+				if p.advance {
+					y = 8.3
+				}
+				p.move(0, p.Sign*y, speed, dt)
+			}
 		}
 		return
 	}
