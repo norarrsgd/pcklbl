@@ -15,7 +15,13 @@ Open http://localhost:8080 or use the host's LAN address from another device. Se
 
 ### Road to Pro
 
-Win seven matches from Maple Park to the tour championship. Pick Mika for drives or Tess for dinks before chapter three. That partner stays with you for the remaining doubles matches. Each win earns 100 coins. Meeting the chapter's rally target in a win adds 50. Spend coins on movement, smashes, automatic footwork or a jersey. Purchases apply when a new story match starts. Losing lets you retry the chapter.
+Play 30 hosted chapters from Maple Park through the tour championship and international circuit. Existing hosted saves with seven wins continue at chapter eight. Pick Mika for drives or Tess for dinks before chapter three. That partner stays with you for the remaining doubles matches.
+
+Story Mode always uses manual movement with WASD or the on-court touch pad. Each chapter pauses for a short comic break when the combined score reaches five points. Each win earns 100 coins. Meeting the chapter's rally target in a win adds 50, scaling from 6 shots in chapter one up to 20 shots from chapter eight onward.
+
+Spend 100 coins per item on court shoes for faster movement, a carbon paddle for harder smashes, reaction drills for a quicker first step or the Lagoon kit jersey. Purchases apply when a new story match starts. Losing lets you retry the chapter with your coins and upgrades intact.
+
+Winning all 30 chapters unlocks optional Auto Footwork for that profile in ranked and practice matches.
 
 The server saves story results, recruitment and purchases independently of ranked statistics. Practice never saves a result. Reset rankings preserves wins, losses, best rallies and the campaign.
 
@@ -36,15 +42,23 @@ The server writes `data/pcklbl.db`. Compose mounts the same gitignored directory
 
 Wait for saving to finish before closing the tab. A retry after a lost response cannot apply the same result twice. If another device changed the profile, reload to use the latest save. Unsubmitted results are lost on reload. Match scores come from the browser, so use this on a trusted network only.
 
-Opening `dist/index.html` directly keeps the original offline ranked and practice game with browser-local IndexedDB profiles. Those records stay separate from the server. Story Mode requires the API.
+Opening `dist/index.html` directly keeps the original offline ranked and practice game with browser-local IndexedDB profiles. Those records stay separate from the server. Story Mode requires the API, so Auto Footwork stays locked offline.
 
 ### Controls
 
-Auto Hit and Run start enabled. Auto Footwork starts disabled, so you control movement with WASD. On touch screens it starts enabled.
+Auto Hit and Run start enabled. Auto Footwork starts off and is only available for profiles that completed all 30 hosted Road to Pro chapters. It stays disabled during Story Mode and resets to off whenever you switch profiles.
 
-Auto Hit waits until the ball is level with you or in front, and Auto Footwork drops back behind the bounce of a lob. The ring around your player shows paddle reach and turns yellow when a swing would connect.
+On touch devices, drag the on-court **Move** pad to steer manually. Keyboard players move with WASD.
 
-- `W` `A` `S` `D` — Move manually. Press `F` to toggle auto footwork. Hold `Shift` to run or check Run for continuous sprinting.
+The ring around your player shows paddle reach over a short swing window. It turns yellow when pressing swing now would legally meet the ball, though continued manual movement can still change reach. Overhead cues light up for balls between 5.5 and 9 feet high in reach. Select Smash before a lob drops and swing on the cue.
+
+Auto Hit waits until the ball is level with you or in front unless a second bounce, falling overhead or receding ball forces an early swing. It also holds briefly on wide dinks when waiting opens an ATP drive. Unlocked Auto Footwork drops back behind the bounce of a lob.
+
+In singles, opponents read your momentum to pick a target, sometimes hit behind a recovering player and mix lobs, drops, dinks and passing drives around your position. They hold deep on serve, shade toward the line after wide shots and close forward behind drops or deep drives.
+
+In doubles, both your opponent and partner weigh the open sidelines and the gap between defenders, use low resets, and coordinate which player chases the ball while the other shifts to cover space.
+
+- `W` `A` `S` `D` or touch **Move** pad — Move manually. Press `F` to toggle auto footwork when unlocked. Hold `Shift` to run or check Run for continuous sprinting.
 - Arrow keys or mouse — Aim for one shot. Up goes deeper, down goes closer to the net. Auto aim returns after contact. Press `R` to cancel your aim early.
 - Click, tap, or `Space` — Release the serve, swing, or advance to the next rally.
 - `B` — Toggle Drop serve before release. This is separate from the mid-rally Drop shot.
