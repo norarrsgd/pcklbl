@@ -64,6 +64,7 @@ type Game struct {
 	Target                 Point
 	Best, Rallies, Faults  int
 	wait                   float64
+	rehearsing             bool // simulating ahead for CanHit: nothing is scored
 }
 type Input struct {
 	Story                        *Story
@@ -198,6 +199,10 @@ func (g *Game) finish(who int, reason string) {
 	g.score(who, reason)
 }
 func (g *Game) score(who int, reason string) {
+	if g.rehearsing {
+		g.Phase = "between"
+		return
+	}
 	win := 1 - who/2
 	result := g.award(win)
 	g.Rallies++
@@ -270,18 +275,24 @@ func (g *Game) Step(in Input) {
 			g.Players[0].leap(in)
 		}
 		if in.Hit {
+			// Judge the press against the ball the player saw, before it moves on.
 			g.Press = swingWindow
+			g.meet(&g.Players[0], in)
 		}
 	}
-	for left := min(in.Dt, .05) * .77; left > 0 && g.Phase == "live"; left -= 1.0 / 120 {
-		g.tick(min(left, 1.0/120), in)
+	// Equal steps keep contact timing alike at every frame rate.
+	left := clamp(in.Dt, 0, .05) * .77
+	for steps := math.Ceil(left/maxTick - 1e-9); steps > 0 && g.Phase == "live"; steps-- {
+		dt := left / steps
+		g.tick(dt, in)
+		left -= dt
 	}
 	if g.Phase == "between" || g.Phase == "over" {
-		g.coast(clamp(in.Dt, 0, .05) * .77)
+		g.coast(left)
 	}
 	b := g.Ball
 	p := g.Players[0]
 	g.CanSmash = g.Phase == "live" && b.Last >= 2 && b.paddleFault(&p) == "" && b.overhead() &&
 		math.Hypot(p.X-b.X, p.Y-b.Y) <= reach && rules.Contact(b.Shots, 0, g.Receiver, b.Bounced, p.Clear && !g.touchingKitchen(&p)) == ""
-	g.CanHit = g.Phase == "live" && g.reachable(p, in)
+	g.CanHit = g.Phase == "live" && g.reachable(in)
 }

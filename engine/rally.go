@@ -5,56 +5,90 @@ import (
 	"math"
 	"math/rand/v2"
 	"pcklbl/rules"
+	"slices"
 )
 
 const (
 	reach       = 3.35 // paddle reach over the ground, feet
 	swingWindow = .48  // how long a pressed swing stays live
+
+	// maxTick caps a simulation step: the fastest smash moves under half a foot.
+	maxTick = 1.0 / 240
 )
 
-// fly integrates one step of flight and the court bounce.
-func (b *Ball) fly(dt float64) (bounced bool) {
+// fly advances the exact ballistic arc and reports whether it reached the court.
+// A negative dt rewinds it.
+func (b *Ball) fly(dt float64) (landed bool) {
 	b.X += b.vx * dt
 	b.Y += b.vy * dt
 	b.Z += b.vz*dt - 16*dt*dt
 	b.vz -= 32 * dt
 	return b.Z <= 0
 }
+
+// bounce reflects a ball that fly carried to or below the court. It rewinds to
+// the moment of impact and replays the rest of the step, so the rebound does
+// not depend on where the step ended.
 func (b *Ball) bounce() {
+	past := max(0, (-b.vz-math.Sqrt(max(0, b.vz*b.vz+64*b.Z)))/32)
+	b.fly(-past)
 	b.Bounced = true
 	b.Z = 0
 	b.vz *= -.65
 	b.vx *= .57
 	b.vy *= .57
+	b.fly(past)
+	b.Z = max(0, b.Z)
 }
 
 // reachable predicts whether a swing pressed now would legally meet the ball.
-func (g *Game) reachable(p Player, in Input) bool {
-	b := g.Ball
-	if b.Last < 2 {
+// It rehearses the rally with the real simulation, then restores it.
+func (g *Game) reachable(in Input) bool {
+	if g.Ball.Last < 2 {
 		return false
 	}
-	for t := 0.; t <= swingWindow; t += .01 {
-		top := 6.7
-		if b.overhead() && in.Shot == "Smash" {
-			top = 9
-		}
-		if b.paddleFault(&p) == "" && b.Z >= .24 && b.Z <= top && math.Hypot(p.X-b.X, p.Y-b.Y) <= reach &&
-			rules.Contact(b.Shots, 0, g.Receiver, b.Bounced, p.Clear && !g.touchingKitchen(&p)) == "" {
-			return true
-		}
-		if b.fly(.01) {
-			if b.Bounced {
+	// Keep the sound buffer, so rehearsed bounces do not allocate every frame.
+	g.Sounds = slices.Grow(g.Sounds, 4)
+	saved := *g
+	var players [4]Player
+	n := copy(players[:], g.Players)
+	legal := g.rehearse(in)
+	*g = saved
+	copy(g.Players, players[:n])
+	return legal
+}
+
+func (g *Game) rehearse(in Input) bool {
+	g.rehearsing = true
+	// Steering can change at any moment, so do not count on running further.
+	in.Manual = in.Manual || in.DX != 0 || in.DY != 0
+	in.DX, in.DY = 0, 0
+	g.Press = swingWindow
+	// Stop just short, so a press on the first cued frame cannot expire on contact.
+	for g.Phase == "live" && g.Press > 4*maxTick {
+		for i := range g.Players {
+			p := &g.Players[i]
+			if p.Team != 0 {
+				continue
+			}
+			hit, fault := g.contact(p, in)
+			if hit {
+				return p.I == 0 && g.strikeFault(p) == ""
+			}
+			if fault != "" {
 				return false
 			}
-			b.bounce()
 		}
+		g.advance(maxTick, in)
 	}
 	return false
 }
 
 // coast lets the dead ball and unfinished swings settle between rallies.
 func (g *Game) coast(dt float64) {
+	if dt <= 0 {
+		return
+	}
 	g.Press = max(0, g.Press-dt)
 	for i := range g.Players {
 		g.Players[i].Swing = max(0, g.Players[i].Swing-dt)
@@ -66,7 +100,7 @@ func (g *Game) coast(dt float64) {
 	if b.fly(dt) {
 		b.bounce()
 		if b.vz < 4 {
-			b.vx, b.vy, b.vz = 0, 0, 0
+			b.Z, b.vx, b.vy, b.vz = 0, 0, 0, 0
 		}
 	}
 }
@@ -177,24 +211,28 @@ func (g *Game) waitForATP(p *Player, in Input) bool {
 	return !b.Bounced || wait > 0
 }
 
+// strikeFault is the fault, if any, for hitting the rally ball right now.
+func (g *Game) strikeFault(p *Player) string {
+	b := &g.Ball
+	if fault := rules.Contact(b.Shots, p.I, g.Receiver, b.Bounced, p.Clear); fault != "" {
+		return fault
+	}
+	if !b.Bounced && g.touchingKitchen(p) {
+		return "Kitchen volley"
+	}
+	return b.paddleFault(p)
+}
+
 func (g *Game) strike(p *Player, kind string) {
 	b := &g.Ball
 	serve := b.Shots == 0
 	if !serve {
-		if fault := rules.Contact(b.Shots, p.I, g.Receiver, b.Bounced, p.Clear); fault != "" {
+		if fault := g.strikeFault(p); fault != "" {
 			g.finish(p.I, fault)
 			return
 		}
 		if !b.Bounced {
-			if g.touchingKitchen(p) {
-				g.finish(p.I, "Kitchen volley")
-				return
-			}
 			p.momentum = p.air > 0 || p.towardKitchen()
-		}
-		if fault := b.paddleFault(p); fault != "" {
-			g.finish(p.I, fault)
-			return
 		}
 	}
 	dest := g.Target
@@ -375,7 +413,30 @@ func (g *Game) footwork(p *Player, in Input, dt float64) {
 	}
 	p.move(x, p.Sign*y, speed, dt)
 }
+
+// tick simulates one step of a live rally and any contact at the end of it.
 func (g *Game) tick(dt float64, in Input) {
+	g.advance(dt, in)
+	for i := range g.Players {
+		if g.Phase != "live" || g.meet(&g.Players[i], in) {
+			return
+		}
+	}
+}
+
+// meet resolves the player's contact with the ball and reports whether there was one.
+func (g *Game) meet(p *Player, in Input) bool {
+	hit, fault := g.contact(p, in)
+	if fault != "" {
+		g.finish(p.I, fault)
+	} else if hit {
+		g.strike(p, in.Shot)
+	}
+	return hit || fault != ""
+}
+
+// advance moves the ball and players, ending the rally on a fault.
+func (g *Game) advance(dt float64, in Input) {
 	b := &g.Ball
 	b.age += dt
 	g.Press = max(0, g.Press-dt)
@@ -413,49 +474,45 @@ func (g *Game) tick(dt float64, in Input) {
 			return
 		}
 	}
-	for i := range g.Players {
-		p := &g.Players[i]
-		dist := math.Hypot(p.X-b.X, p.Y-b.Y)
-		receding := dist > p.reach
-		p.reach = dist
-		if p.Team == b.Last/2 {
-			continue
-		}
-		if !b.crossed(p.Sign) {
-			if p.I == 0 && g.Press > 0 && dist <= reach && b.Z >= .24 && b.Z <= 6.7 && b.Y < rules.BallRadius {
-				g.finish(p.I, "Reached across net")
-				return
-			}
-			continue
-		}
-		auto := p.I != 0 || in.AutoHit && g.Press <= 0
-		canAuto := auto && b.paddleFault(p) == "" && p.I == b.Chaser && b.age >= .14 &&
-			(b.Bounced || b.Shots >= 3 && p.Clear && !g.touchingKitchen(p) && b.landing(g.Side) == "") &&
-			!(b.Bounced && b.Z < 1 && b.vz > 0)
-		if dist < .52 && (in.Manual || in.DX != 0 || in.DY != 0) && b.Z < 5.5 && b.Z > 1.2 && p.I == 0 && g.Press <= 0 && !canAuto {
-			g.finish(0, "Body hit")
-			return
-		}
-		overhead := b.overhead() && (p.I != 0 || in.Shot == "Smash")
-		if dist > reach || (b.Z > 6.7 && !overhead) || b.Z < .24 {
-			continue
-		}
-		manualSwing := !auto && g.Press > 0 && (b.Bounced || b.Shots >= 3 || in.Manual)
-		if !canAuto && !manualSwing {
-			continue
-		}
-		// Your auto swing waits until the ball is not behind you, unless this is the last chance:
-		// a second bounce, a smash dropping out of the window, or the ball getting away.
-		lastChance := b.Bounced && b.vz < 0 && b.Z < 1.5 || overhead && b.vz < 0 && b.Z < 6.5 ||
-			receding && dist > 3
-		behind := (b.Y-p.Y)*p.Sign > 1
-		if p.I == 0 && canAuto && !lastChance && behind {
-			continue
-		}
-		if p.I == 0 && canAuto && g.waitForATP(p, in) {
-			continue
-		}
-		g.strike(p, in.Shot)
-		return
+}
+
+// contact decides whether the player's swing meets the ball now, or commits a fault.
+func (g *Game) contact(p *Player, in Input) (hit bool, fault string) {
+	b := &g.Ball
+	dist := math.Hypot(p.X-b.X, p.Y-b.Y)
+	receding := dist > p.reach
+	p.reach = dist
+	if p.Team == b.Last/2 {
+		return false, ""
 	}
+	if !b.crossed(p.Sign) {
+		if p.I == 0 && g.Press > 0 && dist <= reach && b.Z >= .24 && b.Z <= 6.7 && b.Y < rules.BallRadius {
+			return false, "Reached across net"
+		}
+		return false, ""
+	}
+	auto := p.I != 0 || in.AutoHit && g.Press <= 0
+	canAuto := auto && b.paddleFault(p) == "" && p.I == b.Chaser && b.age >= .14 &&
+		(b.Bounced || b.Shots >= 3 && p.Clear && !g.touchingKitchen(p) && b.landing(g.Side) == "") &&
+		!(b.Bounced && b.Z < 1 && b.vz > 0)
+	if dist < .52 && (in.Manual || in.DX != 0 || in.DY != 0) && b.Z < 5.5 && b.Z > 1.2 && p.I == 0 && g.Press <= 0 && !canAuto {
+		return false, "Body hit"
+	}
+	overhead := b.overhead() && (p.I != 0 || in.Shot == "Smash")
+	if dist > reach || (b.Z > 6.7 && !overhead) || b.Z < .24 {
+		return false, ""
+	}
+	manualSwing := !auto && g.Press > 0 && (b.Bounced || b.Shots >= 3 || in.Manual)
+	if !canAuto && !manualSwing {
+		return false, ""
+	}
+	// Your auto swing waits until the ball is not behind you, unless this is the last chance:
+	// a second bounce, a smash dropping out of the window, or the ball getting away.
+	lastChance := b.Bounced && b.vz < 0 && b.Z < 1.5 || overhead && b.vz < 0 && b.Z < 6.5 ||
+		receding && dist > 3
+	behind := (b.Y-p.Y)*p.Sign > 1
+	if p.I == 0 && canAuto && (!lastChance && behind || g.waitForATP(p, in)) {
+		return false, ""
+	}
+	return true, ""
 }
