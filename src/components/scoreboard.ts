@@ -7,7 +7,7 @@ export function scoreboard(g: Frame, autoHit = false) {
   document.getElementById('partnerRow')!.hidden = !g.Mode
   document.getElementById('opponentRow')!.hidden = !g.Mode
   const games = rank.N - rank.ResetAt
-  const tier = g.Ranked ? (games < 5 ? 'PLACEMENT ' + (games + 1) + '/5' : 'RANKED') : 'PRACTICE'
+  const tier = g.Story ? 'STORY ' + (g.Story.Chapter + 1) + '/7' : g.Ranked ? (games < 5 ? 'PLACEMENT ' + (games + 1) + '/5' : 'RANKED') : 'PRACTICE'
   const fields = {
     partner: g.Names[1], partnerRank: g.Before.toFixed(3),
     name: g.Names[2], them: g.Opp.toFixed(3),

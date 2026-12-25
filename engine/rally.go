@@ -96,7 +96,15 @@ func (g *Game) cpu(p *Player) (Point, string) {
 	kind := "Drive"
 	x := -5 * g.Side
 	if g.Ball.Shots > 0 {
-		if g.Ball.Shots > 1 && g.Ball.Z < 3.3 && rand.Float64() < .25+skill*.55 {
+		dinkChance := .25 + skill*.55
+		if p.I == 1 && g.Story != nil {
+			if g.Story.Partner == "Tess" {
+				dinkChance = .85
+			} else {
+				dinkChance = .15
+			}
+		}
+		if g.Ball.Shots > 1 && g.Ball.Z < 3.3 && rand.Float64() < dinkChance {
 			kind = "Dink"
 		}
 		near := true
@@ -230,7 +238,11 @@ func (g *Game) strike(p *Player, kind string) {
 	t = min(t, 1.85)
 	if smash {
 		// A flat overhead aimed too short can hit the net.
-		t = max(.18, math.Hypot(dx, dy)/86)
+		power := 86.0
+		if p.I == 0 && g.Story != nil && g.Story.Paddle {
+			power = 96
+		}
+		t = max(.18, math.Hypot(dx, dy)/power)
 	} else if shot == "ATP" {
 		// A shot outside the post need not climb to net height.
 		t = max(.22, math.Hypot(dx, dy)/52)
@@ -280,6 +292,9 @@ func (g *Game) footwork(p *Player, in Input, dt float64) {
 	if p.I == 0 && in.Run {
 		pace = 30
 	}
+	if p.I == 0 && g.Story != nil && g.Story.Shoes {
+		pace += 3
+	}
 	if p.I == 0 && (in.Manual || in.DX != 0 || in.DY != 0) {
 		// A short push-off instead of instant top speed; stopping stays immediate.
 		if in.DX == 0 && in.DY == 0 {
@@ -310,6 +325,9 @@ func (g *Game) footwork(p *Player, in Input, dt float64) {
 	delay, speed := .26-.22*g.skill(p), 12+13*g.skill(p)
 	if p.I == 0 {
 		delay = .06
+		if g.Story != nil && g.Story.Reflexes {
+			delay = .025
+		}
 		speed = pace
 	}
 	if b.age <= delay {

@@ -1,6 +1,9 @@
-import type { Career } from './engine'
+import type { Career, Story } from './engine'
 
 export interface Profile {
+  story?: Story
+  id?: number
+  revision?: number
   name: string
   career: Career
 }

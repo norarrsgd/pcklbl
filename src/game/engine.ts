@@ -6,7 +6,12 @@ export interface Point { X: number; Y: number }
 export interface Player extends Point { I: number; Team: number; Sign: number; Swing: number; Clear: boolean; HitX: number; HitY: number; HitZ: number }
 export interface Rank { R: number; N: number; W: number; Best: number; ResetAt: number }
 export type Career = [Rank, Rank]
+export interface Story {
+  Chapter: number; Losses: number; Coins: number; Bonuses: number; Partner: string
+  Shoes: boolean; Paddle: boolean; Reflexes: boolean; Kit: boolean
+}
 export interface Frame {
+  Story?: Story
   Sounds?: EffectName[]
   Career: Career
   Mode: number
@@ -23,6 +28,7 @@ export interface Frame {
   Rallies: number; Best: number; Faults: number
 }
 export interface Command {
+  Story?: Story
   ResetRatings?: boolean
   Start?: boolean; Mode?: number; Practice?: boolean; Career?: Career
   AutoHit?: boolean; Run?: boolean; Hit?: boolean; Manual?: boolean; Shot?: string; Aim?: Point; DX?: number; DY?: number; Dt?: number

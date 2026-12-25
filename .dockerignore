@@ -1,0 +1,7 @@
+*
+!generated
+generated/*
+!generated/server
+!dist
+dist/*
+!dist/index.html

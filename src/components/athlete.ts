@@ -7,6 +7,7 @@ const kits = [
   ['#bfb5ff', '#8162f1', '#433494', '#f7b67f', '#a85a39', '#492b29'],
   ['#ffbfdc', '#e060bb', '#902f75', '#b96c49', '#673529', '#241d2b']
 ]
+const lagoonKit = ['#81efe4', '#009b9b', '#085763', ...kits[0].slice(3)]
 const navy = '#11233a', white = '#fffef5'
 const paths = new Map<string, Path2D>()
 // Sprite units per foot, matching the court projection: across, up and in depth.
@@ -98,9 +99,9 @@ export function athletes(ctx: CanvasRenderingContext2D) {
     stripe(hand.x - 2, hand.y - 2, hand.x, hand.y - 3, 1.6, '#ffffff77')
   }
 
-  return function drawPlayer(p: Player, ball: Frame['Ball'], live: boolean, press: number, mood: Mood) {
+  return function drawPlayer(p: Player, ball: Frame['Ball'], live: boolean, press: number, mood: Mood, lagoon = false) {
     const { x, y, scale } = project(p.X, p.Y)
-    const [light, color, dark, skin, shadow, hair] = kits[p.I]
+    const [light, color, dark, skin, shadow, hair] = lagoon ? lagoonKit : kits[p.I]
     const now = performance.now() / 1000
     const near = p.Sign > 0
     // Everyone keeps the paddle in their right hand; far players face the camera.

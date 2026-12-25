@@ -90,3 +90,12 @@ aside{width:min(97vw,640px);margin:auto;padding:0 3vw 16px}
 #playerError,#saveStatus{color:#943219;margin:6px 0}
 #playerName{max-width:12ch;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 @media(max-width:520px){#playerName{max-width:6ch}}
+#setup #story,#playChapter{background:#143f42;color:#d6fa53}
+#storyBook progress{width:100%;accent-color:#21675c;margin:12px 0 0}
+#storyBook h2{font:900 italic 34px Arial;letter-spacing:-1.5px;margin:12px 0}
+#storyBook strong{font:700 16px system-ui;letter-spacing:normal}
+#storyBook p{line-height:1.5}
+#storyBook details{margin:14px 0;border-block:1px solid #abbab2;padding:14px 0}
+#storyBook summary{cursor:pointer;font-weight:700}
+#storyBook button{width:100%;margin:6px 0}
+#storyBook button:disabled{opacity:.6;cursor:default}

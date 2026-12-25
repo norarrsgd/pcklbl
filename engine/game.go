@@ -32,6 +32,7 @@ type Ball struct {
 	vx, vy, vz, age     float64
 }
 type Game struct {
+	Story    *Story `json:",omitempty"`
 	CanSmash bool
 	// CanHit: a swing pressed now would reach the ball. Press: seconds left on that swing.
 	CanHit                 bool
@@ -56,6 +57,7 @@ type Game struct {
 	wait                   float64
 }
 type Input struct {
+	Story        *Story
 	Start        bool
 	Mode         int
 	Practice     bool
@@ -92,6 +94,9 @@ func (g *Game) start(in Input) {
 	i := rank.N % len(names)
 	*g = Game{Career: career, Mode: mode, Ranked: !in.Practice, second: mode == 1, Before: rank.R, Opp: clamp(rank.R+noise()*.24, 2, 8),
 		Names: [4]string{"You", names[(i+2)%len(names)], names[i], names[(i+1)%len(names)]}}
+	if in.Story != nil {
+		g.startStory(*in.Story)
+	}
 	g.ready()
 }
 func (g *Game) ready() {

@@ -1,6 +1,6 @@
 import type { Career } from '../game/engine'
 
-export function mainMenu(career: () => Career | undefined, enter: (mode: number, practice: boolean) => void, reset: () => void) {
+export function mainMenu(career: () => Career | undefined, enter: (mode: number, practice: boolean, story?: boolean) => void, reset: () => void) {
   const home = document.getElementById('home')!
   const match = document.getElementById('match')!
   const form = document.querySelector<HTMLFormElement>('#setup')!
@@ -40,6 +40,11 @@ export function mainMenu(career: () => Career | undefined, enter: (mode: number,
   record()
   return {
     get visible() { return !home.hidden },
+    playStory() {
+      if (!resume.hidden && !confirm('Discard the paused match to start this chapter?')) return
+      openCourt()
+      enter(0, false, true)
+    },
     changePlayer() {
       if (!resume.hidden && !confirm('Switch players and discard the paused match?')) return false
       resume.hidden = true

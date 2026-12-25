@@ -9,7 +9,7 @@
   <form id="setup">
     <h1>PCKLBL</h1>
     <div id="players" hidden>
-      <label for="player">Player on this browser</label>
+      <label for="player">Player profile</label>
       <div class="picker">
         <select id="player" disabled><option value="">Choose a profile</option></select>
         <button type="button" id="addPlayer" disabled>New player</button>
@@ -17,6 +17,7 @@
       <p id="saveStatus" role="status"></p>
     </div>
     <button id="resume" type="button" hidden>Resume match</button>
+    <button id="story" type="button" hidden>Story Mode · Road to Pro</button>
     <fieldset>
       <legend>Choose your court</legend>
       <label><input type="radio" name="format" value="0" checked>Singles</label>
@@ -111,5 +112,6 @@
     <button type="submit">Create profile</button>
   </form>
 </dialog>
+<dialog id="storyBook" aria-label="Road to Pro"></dialog>
 <script type="module" src="/src/main.ts"></script>
 </html>

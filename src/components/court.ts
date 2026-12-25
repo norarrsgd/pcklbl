@@ -179,7 +179,7 @@ export function court(canvas: HTMLCanvasElement) {
     if (visible) oval(ground.x, ground.y, 13 * ground.scale, 6 * ground.scale, '#10233677')
 
     // Draw from the far fence to the camera so the net and bodies hide what is behind them.
-    const scene = players.map(p => ({ depth: p.Y, draw: () => person(p, ball, phase === 'live', m.Press, mood(p.Team)) }))
+    const scene = players.map(p => ({ depth: p.Y, draw: () => person(p, ball, phase === 'live', m.Press, mood(p.Team), p.I === 0 && m.Story?.Kit) }))
     scene.push({ depth: 0, draw: net })
     if (visible) scene.push({ depth: ball.Y, draw: () => {
       trail.forEach((t, i) => oval(t.x, t.y, 10 * t.scale * i / trail.length, 10 * t.scale * i / trail.length, ball.Smash ? '#ff9a3c66' : '#e2ff4433'))

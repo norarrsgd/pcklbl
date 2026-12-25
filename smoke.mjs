@@ -354,3 +354,30 @@ sound.onchange()
 audio.play(['hit'])
 assert.equal(played[5],played[0])
 assert.equal(created,5)
+
+// Drive campaign navigation without a browser.
+const { storyBook } = await import('./src/pages/story.ts')
+const { showCareer } = await import('./src/pages/career.ts')
+const book = { showModal(){ this.open = true }, close(){ this.open = false } }
+const storyButton = {}
+document.querySelector = id => id === '#storyBook' ? book : storyButton
+const campaign = { Chapter: 2, Coins: 200, Partner: '' }
+let startedChapter = false
+globalThis.HTMLButtonElement = class { constructor(id, choice){ this.id = id; this.dataset = { choice } } }
+const showStory = storyBook(() => campaign, async choice => { campaign.Partner = choice }, () => { startedChapter = true })
+storyButton.onclick()
+assert.match(book.innerHTML, /Finding Chemistry/)
+assert.doesNotMatch(book.innerHTML, /playChapter/)
+await book.onclick({target:new HTMLButtonElement('', 'Mika')})
+assert.match(book.innerHTML, /Partner · Mika/)
+await book.onclick({target:new HTMLButtonElement('playChapter')})
+assert.ok(startedChapter && !book.open)
+const article = {}, closeButton = {}
+const dialogStub = {querySelector:id => id === 'article' ? article : closeButton, showModal(){}}
+showCareer(dialogStub, { Story: campaign, Score: [11, 8], Phase: 'over', Best: 12 }, true)
+assert.match(article.innerHTML, /150 coins/)
+assert.doesNotMatch(article.innerHTML, /data-mode/)
+campaign.Chapter = 7
+showStory()
+assert.match(book.innerHTML, /Tour champion/)
+assert.doesNotMatch(book.innerHTML, /playChapter/)

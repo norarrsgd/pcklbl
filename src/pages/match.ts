@@ -4,14 +4,16 @@ import { controls } from '../components/controls'
 import { court } from '../components/court'
 import { scoreboard } from '../components/scoreboard'
 import { showCareer } from './career'
+import { storyBook } from './story'
 import { mainMenu } from './home'
 import { loadEngine } from '../game/engine'
 import { openProfiles, type Profile } from '../game/storage'
 import { playerPicker } from '../components/profiles'
+import { hostedProfiles } from '../game/hosted'
 import { courtAudio } from '../game/audio'
 
 export async function play() {
-  const [step, store] = await Promise.all([loadEngine(), openProfiles()])
+  const [step, store] = await Promise.all([loadEngine(), location.protocol === 'file:' ? openProfiles() : hostedProfiles()])
   const canvas = document.querySelector('canvas')!
   const audio = courtAudio(document.querySelector<HTMLInputElement>('#sound')!)
   const dialog = document.querySelector('dialog')!
@@ -22,14 +24,42 @@ export async function play() {
 
   const input = controls(canvas, dialog, pause, () => frame.Target)
   let autoHit = input.read().AutoHit
+  async function persist(result?: typeof frame, choice?: string) {
+    const target = player
+    const panel = choice ? document.querySelector<HTMLDialogElement>('#storyBook')! : result ? dialog : document.getElementById('setup')!
+    const status = document.createElement('p')
+    status.setAttribute('role', 'status')
+    status.textContent = 'Saving…'
+    panel.prepend(status)
+    panel.inert = true
+    panel.oncancel = e => e.preventDefault()
+    try {
+      for (;;) {
+        try {
+          await store.save(target, frame.Career, result, choice)
+          if (result) result.Career = target.career
+          break
+        } catch (error) {
+          if (!confirm(String(error) + '\nRetry saving? Cancel to reload the last saved profile.')) {
+            location.reload()
+            return
+          }
+        }
+      }
+    } finally {
+      panel.oncancel = null
+      panel.inert = false
+      status.remove()
+    }
+  }
   function pause() {
     input.reset()
     showCareer(dialog, frame, store.available)
   }
-  function start(mode: number, practice: boolean) {
+  function start(mode: number, practice: boolean, story = false) {
     audio.enable()
     input.reset()
-    frame = step({ Start: true, Career: player.career, Mode: mode, Practice: practice })
+    frame = step({ Start: true, Career: player.career, Mode: mode, Practice: practice, Story: story ? player.story : undefined })
     scoreboard(frame, autoHit)
   }
   document.querySelector<HTMLButtonElement>('#pause')!.onclick = pause
@@ -49,7 +79,13 @@ export async function play() {
     dialog.close()
     menu.show(frame.Phase !== 'over')
   }
-  dialog.onclose = () => { if (!menu.visible && frame.Phase === 'over') start(frame.Mode, !frame.Ranked) }
+  dialog.onclose = () => {
+    if (menu.visible || frame.Phase !== 'over') return
+    if (frame.Story) {
+      menu.show(false)
+      showStory()
+    } else start(frame.Mode, !frame.Ranked)
+  }
   window.addEventListener('blur', () => { if (!menu.visible && !dialog.open && frame.Phase === 'live') pause() })
 
   class Park extends Phaser.Scene {
@@ -61,7 +97,7 @@ export async function play() {
       this.draw(frame)
     }
     update(_time: number, delta: number) {
-      if (menu.visible || dialog.open) return
+      if (menu.visible || dialog.open || frame.Phase === 'over') return
       const previous = frame
       const command = input.read(delta / 1000)
       frame = step({ ...command, Dt: delta / 1000 })
@@ -73,30 +109,26 @@ export async function play() {
       this.draw(frame)
       if (frame.Phase === 'over') {
         pause()
-        if (frame.Ranked) void store.save(player, frame.Career).catch(() => {
-          store.available = false
-          if (dialog.open) dialog.querySelector('article')!.append('Save failed. Progress lasts this session.')
-        })
+        if (frame.Ranked || frame.Story) void persist(frame)
       }
     }
   }
   let game: Phaser.Game | undefined
-  const menu = mainMenu(() => player?.career, (mode, practice) => {
-    start(mode, practice)
+  const menu = mainMenu(() => player?.career, (mode, practice, story) => {
+    start(mode, practice, story)
     game ??= new Phaser.Game({
       type: Phaser.CANVAS, canvas, parent: canvas.parentElement!, width: courtWidth, height: courtHeight,
       scene: Park, banner: false, audio: { noAudio: true }, input: { mouse: false, touch: false, keyboard: false }
     })
   }, () => {
     frame = step({ Start: true, Career: player.career, ResetRatings: true })
-    void store.save(player, frame.Career).catch(() => {
-      store.available = false
-      alert('The reset only applies to this session. Browser storage failed.')
-    })
+    void persist().then(menu.record)
   })
+  const showStory = storyBook(() => player.story!, action => persist(undefined, action), menu.playStory)
   playerPicker(store, selected => {
     if (!menu.changePlayer()) return false
     player = selected
+    document.getElementById('story')!.hidden = !player.story
     menu.record()
     return true
   })
