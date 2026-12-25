@@ -126,6 +126,9 @@ func (g *Game) skill(p *Player) float64 {
 }
 func (g *Game) cpu(p *Player) (Point, string) {
 	skill := g.skill(p)
+	if g.Mode == 0 {
+		return g.singlesShot(skill, rand.Float64(), rand.Float64(), noise(), noise())
+	}
 	spread := (1-skill)*2.6 + .4
 	kind := "Drive"
 	x := -5 * g.Side
@@ -152,7 +155,7 @@ func (g *Game) cpu(p *Player) (Point, string) {
 		}
 		x = 5 + skill*3
 		// Doubles partners cover the middle. Attack the sideline at the risk of missing wide.
-		if g.Mode == 1 && kind == "Drive" {
+		if kind == "Drive" {
 			x = 7.3 + skill*2.3
 		}
 		if g.Players[(1-p.Team)*(1+g.Mode)].X > 0 {
@@ -357,6 +360,10 @@ func (g *Game) footwork(p *Player, in Input, dt float64) {
 	}
 	if p.I != b.Chaser {
 		if b.age > .14 {
+			if g.Mode == 0 && p.I != 0 {
+				p.singlesRecovery(b, g.skill(p), dt)
+				return
+			}
 			x, y := 0., 20.
 			if g.Mode == 1 {
 				x = math.Copysign(4, p.X)
@@ -375,9 +382,6 @@ func (g *Game) footwork(p *Player, in Input, dt float64) {
 	delay, speed := .26-.22*g.skill(p), 12+13*g.skill(p)
 	if p.I == 0 {
 		delay = .06
-		if g.Story != nil && g.Story.Reflexes {
-			delay = .025
-		}
 		speed = pace
 		if !b.lob && math.Abs(p.Y) < 14 {
 			// Assisted footwork leaves room to brake and reset before reaching the line.
