@@ -1,4 +1,4 @@
-import { athletes } from './athlete.ts'
+import { athletes, type Mood } from './athlete.ts'
 import type { Frame } from '../game/engine'
 import { cameraY, courtWidth, courtHeight, netY, project } from './projection.ts'
 export function court(canvas: HTMLCanvasElement) {
@@ -108,9 +108,12 @@ export function court(canvas: HTMLCanvasElement) {
       const { x, y, scale } = project(m.Target.X, m.Target.Y)
       oval(x, y, 23 * scale, 15 * scale, '#fff8'); oval(x, y, 17 * scale, 10 * scale, '#225f96'); oval(x, y, 6 * scale, 4 * scale, lime)
     }
-    players.forEach(p => { if (p.Team) person(p, ball) })
+    const over = phase === 'between' || phase === 'over'
+    const winner = over ? (m.Message.endsWith('Your rally') ? 0 : 1) : -1
+    const mood = (team: number): Mood => winner < 0 ? '' : team === winner ? 'win' : 'lose'
+    players.forEach(p => { if (p.Team) person(p, ball, phase === 'live', m.Press, mood(p.Team)) })
     net()
-    players.forEach(p => { if (!p.Team) person(p, ball) })
+    players.forEach(p => { if (!p.Team) person(p, ball, phase === 'live', m.Press, mood(p.Team)) })
     // A missed smash can travel behind the camera before its second bounce.
     if (ball.Y >= cameraY) return
     const { x, y, scale } = project(ball.Shots ? ball.X : ball.X + 1.15, ball.Y)

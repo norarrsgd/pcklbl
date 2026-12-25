@@ -3,7 +3,7 @@ import '../../generated/wasm_exec.js'
 import binary from '../../generated/game.wasm?url&inline'
 
 export interface Point { X: number; Y: number }
-export interface Player extends Point { I: number; Team: number; Sign: number; Swing: number; Clear: boolean }
+export interface Player extends Point { I: number; Team: number; Sign: number; Swing: number; Clear: boolean; HitX: number; HitY: number; HitZ: number }
 export interface Rank { R: number; N: number; W: number; Best: number; ResetAt: number }
 export type Career = [Rank, Rank]
 export interface Frame {
@@ -11,6 +11,7 @@ export interface Frame {
   Career: Career
   Mode: number
   CanSmash: boolean
+  Press: number
   Ranked: boolean
   Opp: number; Before: number; Names: [string, string, string, string]
   Phase: 'ready' | 'live' | 'between' | 'over'

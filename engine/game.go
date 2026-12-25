@@ -15,8 +15,10 @@ type Player struct {
 	I, Team     int
 	Sign, Swing float64
 	Clear       bool
-	advance     bool
-	momentum    float64
+	// Contact point of the latest swing, relative to the player, for the renderer.
+	HitX, HitY, HitZ float64
+	advance          bool
+	momentum         float64
 }
 type Ball struct {
 	Point
@@ -45,7 +47,7 @@ type Game struct {
 	Ball                   Ball
 	Target                 Point
 	Best, Rallies, Faults  int
-	swing                  float64
+	Press                  float64
 	wait                   float64
 }
 type Input struct {
@@ -89,7 +91,7 @@ func (g *Game) start(in Input) {
 }
 func (g *Game) ready() {
 	g.Phase = "ready"
-	g.swing = 0
+	g.Press = 0
 	t := g.Team
 	if g.Mode == 0 {
 		g.box = g.Score[t] % 2
@@ -232,7 +234,7 @@ func (g *Game) Step(in Input) {
 				}
 			}
 		case "live":
-			g.swing = .48
+			g.Press = .48
 		}
 	}
 	for left := min(in.Dt, .05) * .77; left > 0 && g.Phase == "live"; left -= 1.0 / 120 {

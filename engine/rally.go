@@ -161,6 +161,7 @@ func (g *Game) strike(p *Player, kind string) {
 	}
 	*b = Ball{Point: b.Point, Z: b.Z, vx: dx / t, vy: dy / t, vz: 16*t - b.Z/t, Tx: dest.X, Ty: dest.Y, Last: p.I, Shots: b.Shots + 1}
 	b.Smash = smash
+	p.HitX, p.HitY, p.HitZ = b.X-p.X, b.Y-p.Y, b.Z
 	b.Chaser = g.Receiver
 	if b.Shots > 1 {
 		best := math.Inf(1)
@@ -182,7 +183,7 @@ func (g *Game) strike(p *Player, kind string) {
 	}
 	g.Sounds = append(g.Sounds, sound)
 	p.advance = !serve && (g.Mode == 1 || kind == "Dink" || kind == "Drop" || math.Abs(p.Y) < 13)
-	g.swing = 0
+	g.Press = 0
 	g.Message = "Let it bounce · Serve"
 	if b.Shots == 2 {
 		g.Message = "Let it bounce · Return"
@@ -248,7 +249,7 @@ func (g *Game) footwork(p *Player, in Input, dt float64) {
 func (g *Game) tick(dt float64, in Input) {
 	b := &g.Ball
 	b.age += dt
-	g.swing -= dt
+	g.Press = max(0, g.Press-dt)
 	old := b.Y
 	b.X += b.vx * dt
 	b.Y += b.vy * dt
@@ -295,11 +296,11 @@ func (g *Game) tick(dt float64, in Input) {
 			continue
 		}
 		reach := math.Hypot(p.X-b.X, p.Y-b.Y)
-		auto := p.I != 0 || in.AutoHit && g.swing <= 0
+		auto := p.I != 0 || in.AutoHit && g.Press <= 0
 		canAuto := auto && p.I == b.Chaser && b.age >= .14 &&
 			(b.Bounced || b.Shots >= 3 && p.Clear && b.landing(g.Side) == "") &&
 			!(b.Bounced && b.Z < 1 && b.vz > 0)
-		if reach < .52 && (in.Manual || in.DX != 0 || in.DY != 0) && b.Z < 5.5 && b.Z > 1.2 && p.I == 0 && g.swing <= 0 && !canAuto {
+		if reach < .52 && (in.Manual || in.DX != 0 || in.DY != 0) && b.Z < 5.5 && b.Z > 1.2 && p.I == 0 && g.Press <= 0 && !canAuto {
 			g.finish(0, "Body hit")
 			return
 		}
@@ -307,7 +308,7 @@ func (g *Game) tick(dt float64, in Input) {
 		if reach > 3.35 || (b.Z > 6.7 && !overhead) || b.Z < .24 {
 			continue
 		}
-		manualSwing := !auto && g.swing > 0 && (b.Bounced || b.Shots >= 3 || in.Manual)
+		manualSwing := !auto && g.Press > 0 && (b.Bounced || b.Shots >= 3 || in.Manual)
 		if !canAuto && !manualSwing {
 			continue
 		}

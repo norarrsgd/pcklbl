@@ -20,6 +20,16 @@ const ctx=new Proxy({}, {get:(_,method)=> (...args)=>{
 const canvas={getContext:()=>ctx}
 globalThis.document={createElement:()=>canvas}
 const draw=court(canvas)
+// Exercise both camera directions at contact, mid-swing and follow-through.
+const poses=step({Start:true,Mode:1})
+for(const [side,HitZ] of [[2,2],[-2,3],[0,1],[1,8]]){
+  for(const Swing of [.25,.09,.01]){
+    for(const player of poses.Players){
+      Object.assign(player,{Swing,HitX:side*player.Sign,HitY:0,HitZ})
+    }
+    draw(poses)
+  }
+}
 // A missed smash can cross the camera plane before its second bounce.
 const smash=step({Start:true,Practice:true})
 smash.Phase='live'
