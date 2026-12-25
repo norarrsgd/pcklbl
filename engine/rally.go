@@ -39,8 +39,8 @@ func (g *Game) reachable(p Player, in Input) bool {
 		if b.overhead() && in.Shot == "Smash" {
 			top = 9
 		}
-		if b.Y > .12 && b.Z >= .24 && b.Z <= top && math.Hypot(p.X-b.X, p.Y-b.Y) <= reach &&
-			rules.Contact(b.Shots, 0, g.Receiver, b.Bounced, p.Clear) == "" {
+		if b.paddleFault(&p) == "" && b.Z >= .24 && b.Z <= top && math.Hypot(p.X-b.X, p.Y-b.Y) <= reach &&
+			rules.Contact(b.Shots, 0, g.Receiver, b.Bounced, p.Clear && !g.touchingKitchen(&p)) == "" {
 			return true
 		}
 		if b.fly(.01) {
@@ -117,6 +117,10 @@ func (g *Game) cpu(p *Player) (Point, string) {
 			kind = "Lob"
 		}
 		x = 5 + skill*3
+		// Doubles partners cover the middle. Attack the sideline at the risk of missing wide.
+		if g.Mode == 1 && kind == "Drive" {
+			x = 7.3 + skill*2.3
+		}
 		if g.Players[(1-p.Team)*(1+g.Mode)].X > 0 {
 			x = -x
 		}
@@ -182,7 +186,15 @@ func (g *Game) strike(p *Player, kind string) {
 			return
 		}
 		if !b.Bounced {
-			p.momentum = .38
+			if g.touchingKitchen(p) {
+				g.finish(p.I, "Kitchen volley")
+				return
+			}
+			p.momentum = p.air > 0 || p.towardKitchen()
+		}
+		if fault := b.paddleFault(p); fault != "" {
+			g.finish(p.I, fault)
+			return
 		}
 	}
 	dest := g.Target
@@ -194,7 +206,7 @@ func (g *Game) strike(p *Player, kind string) {
 	}
 	smash := !serve && kind == "Smash" && b.overhead()
 	dx, dy := dest.X-b.X, dest.Y-b.Y
-	fraction := -b.Y / dy
+	fraction := clamp(-b.Y/dy, .001, .999)
 	crossing := math.Abs(b.X + fraction*dx)
 	shot := "Open rally"
 	clearance := 3.65
@@ -226,7 +238,7 @@ func (g *Game) strike(p *Player, kind string) {
 		}
 	case !serve && crossing > 11 && math.Abs(dest.X) <= 10 && math.Abs(dest.Y) <= 22:
 		shot = "ATP"
-	case !b.Bounced && math.Abs(p.X) > 10.4 && math.Abs(p.Y) <= 7:
+	case !b.Bounced && (math.Abs(p.X) > 10.4 || p.air > 0 && math.Abs(p.X+p.velocity.X*p.air) > 10.7) && math.Abs(p.Y) <= 7:
 		shot = "Erne"
 	}
 	if p.I != 0 {
@@ -329,6 +341,10 @@ func (g *Game) footwork(p *Player, in Input, dt float64) {
 			delay = .025
 		}
 		speed = pace
+		if !b.lob && math.Abs(p.Y) < 14 {
+			// Assisted footwork leaves room to brake and reset before reaching the line.
+			speed = min(.6*pace, braking*max(0, b.age-delay))
+		}
 	}
 	if b.age <= delay {
 		return
@@ -350,6 +366,13 @@ func (g *Game) footwork(p *Player, in Input, dt float64) {
 		y = max(8, math.Abs(p.Y))
 		x = b.X + (p.Sign*y-b.Y)*b.vx/b.vy
 	}
+	if !b.Bounced && b.Shots >= 3 && math.Abs(p.Y) >= 8 && math.Abs(b.Ty)+reach >= 8 {
+		// Brake outside the kitchen until the bounce releases the volley restriction.
+		y = max(y, 8)
+		if y < math.Abs(p.Y) {
+			speed = min(speed, math.Sqrt(2*braking*(math.Abs(p.Y)-7.8)))
+		}
+	}
 	p.move(x, p.Sign*y, speed, dt)
 }
 func (g *Game) tick(dt float64, in Input) {
@@ -359,18 +382,11 @@ func (g *Game) tick(dt float64, in Input) {
 	old := b.Y
 	landed := b.fly(dt)
 	if old*b.Y < 0 || b.Y == 0 && old != 0 {
-		// Check the exact crossing, including shots passing close to a post.
-		back := b.Y / b.vy
-		x := math.Abs(b.X - b.vx*back)
-		z := b.Z - b.vz*back - 16*back*back
-		if x <= 11 && z < 2.83+x*.017 {
-			g.Sounds = append(g.Sounds, "net")
-			g.finish(b.Last, "Net")
-			// The ball dies against the net on the side it came from.
-			b.Y, b.Z = math.Copysign(.3, old), max(0, z)
-			b.vx, b.vy, b.vz = b.vx*.1, 0, 0
+		g.crossNet()
+		if g.Phase != "live" {
 			return
 		}
+		landed = b.Z <= 0
 	}
 	if landed {
 		g.Sounds = append(g.Sounds, "bounce")
@@ -386,25 +402,35 @@ func (g *Game) tick(dt float64, in Input) {
 			return
 		}
 	}
+	if who := g.advancePlayers(dt, in, false); who >= 0 {
+		g.score(who, "Momentum into kitchen")
+		return
+	}
 	for i := range g.Players {
 		p := &g.Players[i]
-		p.Swing = max(0, p.Swing-dt)
-		g.footwork(p, in, dt)
-		p.Clear = math.Abs(p.Y) > 7.4 || math.Abs(p.X) > 10.4
-		if !p.Clear && p.momentum > 0 {
-			g.finish(p.I, "Momentum into kitchen")
+		if fault := g.netContact(p); fault != "" {
+			g.finish(p.I, fault)
 			return
 		}
-		p.momentum -= dt
+	}
+	for i := range g.Players {
+		p := &g.Players[i]
 		dist := math.Hypot(p.X-b.X, p.Y-b.Y)
 		receding := dist > p.reach
 		p.reach = dist
-		if p.Team == b.Last/2 || b.Y*p.Sign <= .12 {
+		if p.Team == b.Last/2 {
+			continue
+		}
+		if !b.crossed(p.Sign) {
+			if p.I == 0 && g.Press > 0 && dist <= reach && b.Z >= .24 && b.Z <= 6.7 && b.Y < rules.BallRadius {
+				g.finish(p.I, "Reached across net")
+				return
+			}
 			continue
 		}
 		auto := p.I != 0 || in.AutoHit && g.Press <= 0
-		canAuto := auto && p.I == b.Chaser && b.age >= .14 &&
-			(b.Bounced || b.Shots >= 3 && p.Clear && b.landing(g.Side) == "") &&
+		canAuto := auto && b.paddleFault(p) == "" && p.I == b.Chaser && b.age >= .14 &&
+			(b.Bounced || b.Shots >= 3 && p.Clear && !g.touchingKitchen(p) && b.landing(g.Side) == "") &&
 			!(b.Bounced && b.Z < 1 && b.vz > 0)
 		if dist < .52 && (in.Manual || in.DX != 0 || in.DY != 0) && b.Z < 5.5 && b.Z > 1.2 && p.I == 0 && g.Press <= 0 && !canAuto {
 			g.finish(0, "Body hit")

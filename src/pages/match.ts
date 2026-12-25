@@ -86,7 +86,7 @@ export async function play() {
       showStory()
     } else start(frame.Mode, !frame.Ranked)
   }
-  window.addEventListener('blur', () => { if (!menu.visible && !dialog.open && frame.Phase === 'live') pause() })
+  window.addEventListener('blur', () => { if (!menu.visible && !dialog.open && (frame.Phase === 'live' || frame.Released)) pause() })
 
   class Park extends Phaser.Scene {
     private draw!: ReturnType<typeof court>
@@ -104,7 +104,7 @@ export async function play() {
       if (frame.Sounds) audio.play(frame.Sounds)
       input.afterStep(previous, frame)
       if (frame.Phase === 'ready' && previous.Phase !== 'ready') input.reset()
-      if (autoHit !== command.AutoHit || frame.CanSmash !== previous.CanSmash || frame.Message !== previous.Message || previous.Phase !== frame.Phase) scoreboard(frame, command.AutoHit)
+      if (autoHit !== command.AutoHit || frame.CanSmash !== previous.CanSmash || frame.Message !== previous.Message || previous.ServeReady !== frame.ServeReady || previous.Released !== frame.Released || previous.DropServe !== frame.DropServe || previous.Phase !== frame.Phase) scoreboard(frame, command.AutoHit)
       autoHit = command.AutoHit
       this.draw(frame)
       if (frame.Phase === 'over') {

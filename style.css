@@ -30,7 +30,8 @@ h1{font-size:clamp(45px,5vw,80px);letter-spacing:-.075em;margin:15px 0}
 #shots button{flex:1 0 50px;padding:10px 2px}
 #shots kbd{display:block;background:none;font-size:10px;opacity:.6;padding:0}
 @media(pointer:coarse){#shots kbd{display:none}}
-#hit{width:100%;background:#d6fa53;color:#132f33;font-size:18px;margin-top:12px;box-shadow:0 4px #132f33}
+#jump{width:88px;padding:11px 4px}
+#hit{width:calc(100% - 96px);padding-inline:4px;background:#d6fa53;color:#132f33;font-size:18px;margin-top:12px;box-shadow:0 4px #132f33}
 p,label{font-size:14px;line-height:1.8}
 #hint{min-height:55px}
 hr{border:none;border-top:1px solid #b3bcb1;margin:20px 0}

@@ -30,7 +30,7 @@
     <p>Local game ratings only. Practice won’t change your rating.</p>
     <details><summary>How to play</summary>
       <p>Move with WASD. Aim with the arrow keys or mouse. Auto hit and Run start on. Press H for manual swings with Space or F for automatic footwork.</p>
-      <p>Use 1–5 for Drive, Dink, Lob, Smash and Drop. Only the serving side scores. First to 11 wins by two.</p>
+      <p>Use 1–5 for Drive, Dink, Lob, Smash and Drop. With Auto hit off, tap once to release and again on “Serve now”. Toggle drop serve with B. Hold a direction and press E to jump. Only the serving side scores. First to 11 wins by two.</p>
     </details>
   </form>
   <svg viewBox="0 0 600 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
@@ -92,13 +92,15 @@
   <label><input type="checkbox" checked id="autoHit"> Auto hit</label>
   <label><input type="checkbox" checked id="run"> Run</label>
   <label><input type="checkbox" id="assist"> Auto footwork</label>
+  <label><input type="checkbox" id="dropServe"> Drop serve</label>
   <label><input type="checkbox" checked id="sound"> Sound</label>
 </div>
 <button id="hit">Serve</button>
+<button id="jump" type="button">Jump · E</button>
 <p id="hint"></p>
 <hr>
 <div class="eyebrow">COURT GUIDE</div>
-<p><kbd>WASD</kbd> Move · <kbd>F</kbd> Auto footwork<br><kbd>← ↑ ↓ →</kbd> Aim · <kbd>R</kbd> Reset aim<br><kbd>Mouse</kbd> Aim · click court to hit<br><kbd>Space</kbd> Swing · <kbd>1–5</kbd> Shot<br><kbd>Shift</kbd> Run · <kbd>H</kbd> Auto hit<br><kbd>Esc</kbd> Pause / change match</p>
+<p><kbd>WASD</kbd> Move · <kbd>F</kbd> Auto footwork<br><kbd>← ↑ ↓ →</kbd> Aim · <kbd>R</kbd> Reset aim<br><kbd>Mouse</kbd> Aim · click court to hit<br><kbd>Space</kbd> Swing · <kbd>1–5</kbd> Shot<br><kbd>Shift</kbd> Run · <kbd>H</kbd> Auto hit<br><kbd>B</kbd> Drop serve · <kbd>E</kbd> Jump<br><kbd>Esc</kbd> Pause / change match</p>
 </aside>
 </main>
 </div><dialog><article></article><button id="homeButton">Main menu</button><button id="close" autofocus>Resume</button></dialog>

@@ -46,19 +46,31 @@ Auto Hit waits until the ball is level with you or in front, and Auto Footwork d
 
 - `W` `A` `S` `D` — Move manually. Press `F` to toggle auto footwork. Hold `Shift` to run or check Run for continuous sprinting.
 - Arrow keys or mouse — Aim for one shot. Up goes deeper, down goes closer to the net. Auto aim returns after contact. Press `R` to cancel your aim early.
-- Click, tap, or `Space` — Serve, swing, or advance to the next rally.
+- Click, tap, or `Space` — Release the serve, swing, or advance to the next rally.
+- `B` — Toggle Drop serve before release. This is separate from the mid-rally Drop shot.
+- `E` or **Jump** — Leap in your movement direction. Without a direction you jump forward toward the nearer sideline.
 - `H` — Toggle Auto hit. Serves and rallies advance automatically. You can still aim, select a shot, and swing manually. Auto footwork is independent.
 - `5` — Drop arcs into the kitchen and brings you forward with auto footwork. Aim left or right to place it.
 - `1` / `2` / `3` / `4` / `5` — Select Drive, Dink, Lob, Smash, or Drop.
 - Select Smash before a lob drops. Swing with `Space` or tap the court when the overhead cue appears. Low balls and serves use a drive. Aim deep to clear the net.
 - `Esc` — Pause
 
+### Serving and line calls
+
+Use WASD before release to adjust your stance. Keep your feet behind the baseline and within the serving half. Red shoe markers warn of a foot fault. Auto Footwork keeps the starting stance legal. Auto Hit handles release and strike timing.
+
+With Auto Hit off, press Space or tap once to release, then again at **Serve now**. For a volley serve, the paddle must be rising, its top at or below the wrist, and the ball at or below the waist. For a drop serve, wait for at least one bounce. The release bounce does not count toward the two-bounce rule.
+
+After touching the kitchen, plant both feet completely outside before volleying. A rally can stay undecided after the ball dies while a volleyer lands or brakes. Touching the kitchen through momentum still costs the rally.
+
+Wait until the whole ball crosses the net before swinging. A follow-through can cross the plane after contact, but touching the net with your body or paddle during play is a fault. A ball that clips the tape can still land in play.
+
 ### Advanced shots
 
 - **Crosscourt dink** — Move wide near the kitchen, select Dink and aim diagonally into the opposite half of the kitchen.
 - **Third-shot drop** — Let the return bounce, then use Drop to land the third shot inside the kitchen.
 - **Around the post (ATP)** — Select Drive and move outside the sideline before a wide dink bounces. With Auto Hit on and aim reset (R), the player waits for a reachable angle and drives deep down the same line. The ball can pass below net height if its path clears the outside of the post.
-- **Erne** — Move outside the sideline beside the kitchen and volley a drive back over the net. Keep clear of the kitchen during the follow-through.
+- **Erne** — Start outside the kitchen near a sideline, jump diagonally forward and out, and volley before landing. Both shoes must land clear of the kitchen. You can also run around the kitchen.
 
 ## Development
 
@@ -69,4 +81,4 @@ Run `npm test` for Go tests, the TypeScript build and CLI smoke tests. To exerci
 ## Limitations
 
 - Ratings are independent of DUPR.
-- Official pickleball rules are incomplete.
+- Serving, kitchen and net calls follow sections 7, 11 and 13 of the [2026 USA Pickleball rulebook](https://usapickleball.org/docs/rules/USAP-Official-Rulebook.pdf?court=2026). The simulation approximates shoe and paddle contact, balance and tape deflections. It omits officiating procedures such as appeals and equipment-related replays.

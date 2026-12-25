@@ -44,7 +44,7 @@ for (const Mode of [0,1]){
   for(let frame=0;frame<20000&&game.Phase!=='over';frame++){
     if(frame%15===0||game.Phase==='ready')draw(game)
     const returning=game.Ball.Last>=2 && game.Ball.Bounced && game.Rallies<5
-    game=step({Dt:.05,Hit:game.Phase!=='live'||returning})
+    game=step({Dt:.05,Hit:game.Phase==='between'||game.Phase==='ready'&&(!game.Released||game.ServeReady)||returning})
     assert.ok(Number.isFinite(game.Ball.Z))
   }
   assert.equal(game.Phase,'over')
@@ -56,9 +56,10 @@ for (const Mode of [0,1]){
 // Drive the same keyboard handlers used by the Phaser page.
 const {controls}=await import('./src/components/controls.ts')
 const checkbox=id=>({checked:html.match(new RegExp(`<input[^>]*id="${id}"[^>]*>`))[0].includes("checked")})
+const dropServe=checkbox('dropServe')
 const assist=checkbox("assist"), autoHit=checkbox("autoHit"), run=checkbox("run"), dialog={open:false}
 globalThis.window={addEventListener(){}}
-document.querySelector=selector=>({'#assist':assist,'#autoHit':autoHit,'#run':run}[selector]??{})
+document.querySelector=selector=>({'#dropServe':dropServe,'#assist':assist,'#autoHit':autoHit,'#run':run}[selector]??{})
 document.querySelectorAll=()=>[]
 const game=step({Start:true,Practice:true})
 const input=controls(canvas,dialog,()=>{dialog.open=true},()=>game.Target)
@@ -72,8 +73,13 @@ press('h')
 run.checked=false
 for(const key of ['w','d','ArrowRight','ArrowUp','2',' '])press(key)
 const command=input.read()
-assert.deepEqual(command,{DX:1,DY:-1,AutoHit:false,Run:false,Aim:{X:-4,Y:-17},Shot:'Dink',Manual:true,Hit:true})
-const serve=step(command)
+assert.deepEqual(command,{DX:1,DY:-1,DropServe:false,Jump:false,AutoHit:false,Run:false,Aim:{X:-4,Y:-17},Shot:'Dink',Manual:true,Hit:true})
+let serve=step(command)
+assert.ok(serve.Released && !serve.ServeReady)
+for(let i=0; i<15&&!serve.ServeReady;i++)serve=step({Dt:.05})
+assert.ok(serve.ServeReady)
+serve=step({Hit:true})
+assert.equal(serve.Ball.Shots,1)
 assert.equal(serve.Ball.Tx,-4)
 assert.equal(serve.Ball.Ty,-17)
 input.afterStep(game,serve)
@@ -127,6 +133,11 @@ assert.deepEqual(input.read().Aim,Aim)
 input.afterStep({Ball:{Shots:2}},{Ball:{Last:0,Shots:3}})
 assert.equal(input.read().Aim,undefined)
 
+press('e')
+press('b')
+assert.ok(input.read().Jump)
+assert.ok(!input.read().Jump && input.read().DropServe)
+press('b')
 press('4')
 assert.equal(input.read().Shot,'Smash')
 assert.match(html,/data-s="Smash"/)
@@ -151,6 +162,18 @@ for(const Mode of [0,1]){
   assert.equal(frame.Phase,'over')
   console.log('Hands-free game',Mode,frame.Score,frame.Rallies)
 }
+
+// A gravity drop is separate from a rally Drop. The service bounce is consumed on contact.
+let dropped=step({Start:true,Practice:true,DropServe:true,Hit:true})
+for(let i=0;i<60&&!dropped.ServeReady;i++)dropped=step({Dt:1/60})
+assert.ok(dropped.Ball.Bounced && dropped.ServeReady)
+draw(dropped)
+dropped=step({Hit:true})
+assert.equal(dropped.Ball.Shots,1)
+assert.equal(dropped.Ball.Bounced,false)
+const airborne=step({Jump:true,DX:1,DY:-1,Dt:.04})
+assert.ok(airborne.Players[0].Lift>0 && airborne.Players[0].Feet.every(f=>!f.Down))
+draw(airborne)
 
 const {scoreboard}=await import('./src/components/scoreboard.ts')
 const fields={}

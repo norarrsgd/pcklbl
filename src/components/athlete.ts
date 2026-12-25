@@ -127,6 +127,7 @@ export function athletes(ctx: CanvasRenderingContext2D) {
       goal = ball.Z > 6 ? pose(hand * 28, -102, hand * .15, -1) :
         (ball.X >= p.X ? 1 : -1) === hand ? pose(hand * 42, -64, hand, -.6) : pose(-hand * 6, -64, -hand, -.5)
     }
+    if (p.ServeWrist && !p.Swing && !mood) goal = pose(-hand * 10, -p.ServeWrist * up, -hand, .65)
     if (mood === 'win') goal = pose(hand * 27, -106 - Math.sin(now * 9) * 4, hand * .1, -1)
     if (mood === 'lose') goal = pose(hand * 31, -44, hand * .85, 1)
     let bat = last && !jumped ? blend(last.bat, goal, ease) : goal
@@ -145,7 +146,8 @@ export function athletes(ctx: CanvasRenderingContext2D) {
       lunge = clamp(contact.x * .42 - hand * 13, -26, 26)
       const reachX = contact.x - lunge - hand * 16
       const reachY = contact.y + 67
-      const angle = Math.atan2(reachY, reachX) + hand * (overhead ? -.15 : forehand ? .32 : -.16)
+      const angle = p.ServeWrist ? Math.atan2((p.ServeWrist - p.HitZ) * up, -hand * 22) :
+        Math.atan2(reachY, reachX) + hand * (overhead ? -.15 : forehand ? .32 : -.16)
       const meet = { x: contact.x - PADDLE * Math.cos(angle), y: contact.y - PADDLE * Math.sin(angle), turn: angle }
       const through = overhead ? pose(-hand * 12, -56, -hand, .5) :
         forehand ? pose(-hand * 12, -71, -hand, -.65) : pose(hand * 37, -79, hand * .8, -.7)
@@ -163,7 +165,7 @@ export function athletes(ctx: CanvasRenderingContext2D) {
     motion.set(p.I, { X: p.X, Y: p.Y, time: now, phase, amp, lean, bat })
 
     const hop = mood === 'win' ? Math.abs(Math.sin(now * 9 + p.I)) * 11 : 0
-    const lift = jump + hop
+    const lift = Math.max(jump, p.Lift * up) + hop
     const breathe = Math.sin(now * 3 + p.I * 2) * 1.2 * (1 - amp)
     const crouch = Math.max(dip, ready ? 5 : 0) + (mood === 'lose' ? 6 : 0)
     const bounce = Math.abs(stride) * 4
@@ -184,10 +186,11 @@ export function athletes(ctx: CanvasRenderingContext2D) {
     const hipDrop = crouch - bounce
     for (const leg of [-1, 1]) {
       const step = stride * leg
-      const raise = Math.max(0, step) * (sideways ? 7 : 13)
+      const shoe = p.Feet[leg < 0 ? 0 : 1]
+      const raise = shoe.Down || p.Lift ? 0 : (sideways ? 7 : 13)
       const knee = leg * (17 + crouch * .8) + (sideways ? step * 9 : step * 4) + lunge * .5
-      const ankle = leg * (20 + crouch * .9) + (sideways ? step * 14 : step * 5) + (Math.sign(lunge) === leg ? lunge * .9 : 0)
-      const sole = -5 - raise
+      const ankle = (shoe.X - p.X) * across + step * 4
+      const sole = -5 - raise + (shoe.Y - p.Y) * deep
       const thigh = { x: leg * 10 + lunge * .65, y: -40 + hipDrop }
       const joint = { x: knee, y: -23 - raise * .5 }
       const foot = { x: ankle, y: sole }

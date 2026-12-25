@@ -5,9 +5,10 @@ export function controls(canvas: HTMLCanvasElement, dialog: HTMLDialogElement, p
   const keys = new Set<string>()
   const assist = document.querySelector<HTMLInputElement>('#assist')!
   const autoHit = document.querySelector<HTMLInputElement>('#autoHit')!
+  const dropServe = document.querySelector<HTMLInputElement>('#dropServe')!
   const run = document.querySelector<HTMLInputElement>('#run')!
   const buttons = document.querySelectorAll<HTMLButtonElement>('[data-s]')
-  let aim: Point | undefined, hit = false, shot = 'Drive'
+  let aim: Point | undefined, hit = false, jump = false, shot = 'Drive'
 
   function choose(kind: string) {
     shot = kind
@@ -16,6 +17,8 @@ export function controls(canvas: HTMLCanvasElement, dialog: HTMLDialogElement, p
   buttons.forEach(button => button.onclick = () => choose(button.dataset.s!))
   choose(shot)
   document.querySelector<HTMLButtonElement>('#hit')!.onclick = () => { hit = true }
+
+  document.querySelector<HTMLButtonElement>('#jump')!.onclick = () => { jump = true }
 
   function point(e: PointerEvent) {
     const rect = canvas.getBoundingClientRect()
@@ -60,6 +63,8 @@ export function controls(canvas: HTMLCanvasElement, dialog: HTMLDialogElement, p
     }
     if (e.repeat) return
     if ('wasd'.includes(k) || k === 'shift') keys.add(k)
+    if (k === 'b') dropServe.checked = !dropServe.checked
+    if (k === 'e') jump = true
     if (k === 'h') autoHit.checked = !autoHit.checked
     if (k === 'r') resetAim()
     if (k === 'f') assist.checked = !assist.checked
@@ -68,12 +73,12 @@ export function controls(canvas: HTMLCanvasElement, dialog: HTMLDialogElement, p
     if (k === 'escape') { e.preventDefault(); pause() }
   }
   window.onkeyup = e => keys.delete(e.key.toLowerCase())
-  window.addEventListener('blur', () => { keys.clear(); hit = false })
+  window.addEventListener('blur', () => { keys.clear(); jump = hit = false })
   return {
     afterStep(previous: Frame, current: Frame) {
       if (current.Ball.Last === 0 && current.Ball.Shots > previous.Ball.Shots) resetAim()
     },
-    reset() { keys.clear(); hit = false; aim = undefined; choose('Drive') },
+    reset() { keys.clear(); jump = hit = false; aim = undefined; choose('Drive') },
     read(dt = 0) {
       const elapsed = Math.min(dt, .05)
       const held = Math.max(0, elapsed - tapRemaining)
@@ -86,10 +91,10 @@ export function controls(canvas: HTMLCanvasElement, dialog: HTMLDialogElement, p
       }
       const input = {
         DX: +keys.has('d') - +keys.has('a'), DY: +keys.has('s') - +keys.has('w'),
-        AutoHit: autoHit.checked, Run: run.checked || keys.has('shift'),
+        Jump: jump, DropServe: dropServe.checked, AutoHit: autoHit.checked, Run: run.checked || keys.has('shift'),
         Aim: aim, Shot: shot, Hit: hit, Manual: !assist.checked
       }
-      hit = false
+      jump = hit = false
       return input
     }
   }

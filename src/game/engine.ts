@@ -3,7 +3,11 @@ import '../../generated/wasm_exec.js'
 import binary from '../../generated/game.wasm?url&inline'
 
 export interface Point { X: number; Y: number }
-export interface Player extends Point { I: number; Team: number; Sign: number; Swing: number; Clear: boolean; HitX: number; HitY: number; HitZ: number }
+export interface Player extends Point {
+  Lift: number; ServeWrist: number; Feet: (Point & { Down: boolean })[]
+  I: number; Team: number; Sign: number; Swing: number; Clear: boolean
+  HitX: number; HitY: number; HitZ: number
+}
 export interface Rank { R: number; N: number; W: number; Best: number; ResetAt: number }
 export type Career = [Rank, Rank]
 export interface Story {
@@ -20,7 +24,8 @@ export interface Frame {
   Press: number
   Ranked: boolean
   Opp: number; Before: number; Names: [string, string, string, string]
-  Phase: 'ready' | 'live' | 'between' | 'over'
+  Released: boolean; DropServe: boolean; ServeReady: boolean
+  Phase: 'settling' | 'ready' | 'live' | 'between' | 'over'
   Message: string; Score: [number, number]
   Server: number; Team: number; Side: number
   Players: Player[]; Target: Point
@@ -31,7 +36,7 @@ export interface Command {
   Story?: Story
   ResetRatings?: boolean
   Start?: boolean; Mode?: number; Practice?: boolean; Career?: Career
-  AutoHit?: boolean; Run?: boolean; Hit?: boolean; Manual?: boolean; Shot?: string; Aim?: Point; DX?: number; DY?: number; Dt?: number
+  DropServe?: boolean; Jump?: boolean; AutoHit?: boolean; Run?: boolean; Hit?: boolean; Manual?: boolean; Shot?: string; Aim?: Point; DX?: number; DY?: number; Dt?: number
 }
 declare const Go: new () => { importObject: WebAssembly.Imports; run(instance: WebAssembly.Instance): Promise<void> }
 declare function parkStep(command: string): string

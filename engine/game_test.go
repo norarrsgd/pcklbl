@@ -168,9 +168,10 @@ func TestKitchen(t *testing.T) {
 	g = live(t, 0)
 	p = player(g, 0)
 	p.Y, p.Clear = 8, true
+	p.velocity.Y = -12
 	g.Ball = Ball{Shots: 3, Point: Point{0, 8}, Z: 2}
 	g.strike(p, "Drive")
-	if g.Phase != "live" || p.momentum != .38 {
+	if g.Phase != "live" || !p.momentum {
 		t.Fatalf("clear volley: phase=%q momentum=%v", g.Phase, p.momentum)
 	}
 	// Momentum carries the volleyer into the kitchen on the next tick.
@@ -267,7 +268,13 @@ func TestPracticeIsolation(t *testing.T) {
 
 func TestShortLobCannotHangAboveCourt(t *testing.T) {
 	g := newGame(t, 0, true, nil)
-	g.Step(Input{Hit: true, Shot: "Lob", Aim: &Point{X: -5, Y: -.41}})
+	g.Step(Input{Hit: true, AutoHit: true, Shot: "Lob", Aim: &Point{X: -5, Y: -.41}})
+	for g.Phase == "ready" && g.Ball.age < 1 {
+		g.Step(Input{AutoHit: true, Dt: .05, Shot: "Lob"})
+	}
+	if g.Ball.Shots != 1 {
+		t.Fatal("lob serve never launched")
+	}
 	for range 60 {
 		g.Step(Input{Dt: .05})
 		if g.Phase == "between" {

@@ -116,7 +116,7 @@ export function court(canvas: HTMLCanvasElement) {
     const yours = m.Message.endsWith('Your rally')
     rect(courtWidth / 2 - 360, 500, 720, 120, '#102f33e6')
     rect(courtWidth / 2 - 360, 500, 720, 8, yours ? lime : '#ff633b')
-    label(parts[0].toUpperCase(), courtWidth / 2, 562, white, 46)
+    label(parts[0].toUpperCase(), courtWidth / 2, 562, white, Math.min(46, 1020 / parts[0].length))
     label(parts.slice(1).join(' · '), courtWidth / 2, 600, yours ? lime : '#ffb59f', 26)
   }
   function ballAt(x: number, y: number, scale: number) {
@@ -136,6 +136,14 @@ export function court(canvas: HTMLCanvasElement) {
     const { Players: players, Ball: ball, Phase: phase } = m
     ctx.drawImage(park, 0, 0)
     if (phase === 'ready') {
+      if (m.Server === 0) {
+        zone(m.Side > 0 ? 0 : -10, 22, m.Side > 0 ? 10 : 0, 26, '#dcff552b')
+        for (const shoe of players[0].Feet) {
+          const pt = project(shoe.X, shoe.Y)
+          const legal = shoe.Y > 22.4 && shoe.X * m.Side >= .18 && shoe.X * m.Side <= 9.82
+          oval(pt.x, pt.y, 17 * pt.scale, 8 * pt.scale, legal ? lime : '#ff633b')
+        }
+      }
       const left = m.Side > 0 ? -10 : 0
       zone(left, m.Team ? 7 : -22, left + 10, m.Team ? 22 : -7, '#dcff5538')
     }
@@ -164,7 +172,7 @@ export function court(canvas: HTMLCanvasElement) {
     const mood = (team: number): Mood => winner < 0 ? '' : team === winner ? 'win' : 'lose'
     // Before a serve the ball rests in the server's free (left) hand.
     const server = players.find(p => p.I === m.Server)
-    const held = phase === 'ready' && server ? -1.15 * server.Sign : 0
+    const held = phase === 'ready' && !m.Released && server ? -1.15 * server.Sign : 0
     // A missed smash can travel behind the camera before its second bounce.
     const visible = ball.Y < cameraY
     const ground = visible ? project(ball.X + held, ball.Y) : { x: 0, y: 0, scale: 0 }
@@ -176,6 +184,7 @@ export function court(canvas: HTMLCanvasElement) {
       else effects.push({ kind: sound === 'smash' ? 'smash' : 'hit', ...air, born: now })
     }
     trail = phase === 'live' && visible ? [...trail.slice(-6), air] : []
+    if (m.ServeReady && phase === 'ready' && m.Server === 0) oval(air.x, air.y, 21 * air.scale, 21 * air.scale, lime)
     if (visible) oval(ground.x, ground.y, 13 * ground.scale, 6 * ground.scale, '#10233677')
 
     // Draw from the far fence to the camera so the net and bodies hide what is behind them.

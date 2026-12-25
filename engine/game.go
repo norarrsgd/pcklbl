@@ -16,11 +16,16 @@ type Player struct {
 	Sign, Swing float64
 	Clear       bool
 	// Contact point of the latest swing, relative to the player, for the renderer.
-	HitX, HitY, HitZ float64
-	advance          bool
-	momentum         float64
-	reach            float64
-	ramp             float64
+	HitX, HitY, HitZ    float64
+	advance             bool
+	Feet                [2]rules.Foot
+	Lift, ServeWrist    float64
+	velocity            Point
+	stride, air         float64
+	inKitchen, momentum bool
+	planted             [2]bool
+	reach               float64
+	ramp                float64
 }
 type Ball struct {
 	Point
@@ -32,8 +37,12 @@ type Ball struct {
 	vx, vy, vz, age     float64
 }
 type Game struct {
-	Story    *Story `json:",omitempty"`
-	CanSmash bool
+	Story                           *Story `json:",omitempty"`
+	CanSmash                        bool
+	Released, DropServe, ServeReady bool
+	serveTarget                     Point
+	pendingLoser                    int
+	pendingReason                   string
 	// CanHit: a swing pressed now would reach the ball. Press: seconds left on that swing.
 	CanHit                 bool
 	Press                  float64
@@ -57,17 +66,17 @@ type Game struct {
 	wait                   float64
 }
 type Input struct {
-	Story        *Story
-	Start        bool
-	Mode         int
-	Practice     bool
-	Career       *[2]Record
-	ResetRatings bool
-	Hit, Manual  bool
-	AutoHit, Run bool
-	Shot         string
-	Aim          *Point
-	DX, DY, Dt   float64
+	Story                        *Story
+	Start                        bool
+	Mode                         int
+	Practice                     bool
+	Career                       *[2]Record
+	ResetRatings                 bool
+	Hit, Manual, DropServe, Jump bool
+	AutoHit, Run                 bool
+	Shot                         string
+	Aim                          *Point
+	DX, DY, Dt                   float64
 }
 
 func noise() float64                { return rand.Float64()*2 - 1 }
@@ -101,6 +110,7 @@ func (g *Game) start(in Input) {
 }
 func (g *Game) ready() {
 	g.Phase = "ready"
+	g.Released, g.ServeReady, g.DropServe = false, false, false
 	g.Press = 0
 	t := g.Team
 	if g.Mode == 0 {
@@ -147,6 +157,7 @@ func (g *Game) ready() {
 			p.advance = true
 		}
 		p.Y *= p.Sign
+		p.stance(0)
 		if i == g.Server {
 			g.Ball = Ball{Point: p.Point, Z: 2.1}
 		}
@@ -176,6 +187,17 @@ func (g *Game) award(win int) string {
 	return "Side out"
 }
 func (g *Game) finish(who int, reason string) {
+	for _, p := range g.Players {
+		if p.momentum && p.Team != who/2 {
+			g.pendingLoser, g.pendingReason = who, reason
+			g.CanHit, g.CanSmash = false, false
+			g.Phase, g.Message = "settling", "Checking volley momentum…"
+			return
+		}
+	}
+	g.score(who, reason)
+}
+func (g *Game) score(who int, reason string) {
 	win := 1 - who/2
 	result := g.award(win)
 	g.Rallies++
@@ -184,6 +206,8 @@ func (g *Game) finish(who int, reason string) {
 		g.Faults++
 	}
 	g.Phase = "between"
+	g.CanHit, g.CanSmash = false, false
+	g.Released, g.ServeReady = false, false
 	g.Message = reason + " · " + result + " · " + []string{"Your rally", "Opponent’s rally"}[win]
 	if result != "Game" {
 		return
@@ -200,7 +224,13 @@ func (g *Game) Step(in Input) {
 		g.start(in)
 		in.Aim = nil
 	}
-	if in.AutoHit && !in.Hit && (g.Phase == "between" || g.Phase == "ready") {
+	if g.Phase == "settling" {
+		for left := clamp(in.Dt, 0, .05) * .77; left > 0 && g.Phase == "settling"; left -= 1.0 / 120 {
+			g.settle(min(left, 1.0/120))
+		}
+		return
+	}
+	if !g.Released && in.AutoHit && !in.Hit && (g.Phase == "between" || g.Phase == "ready") {
 		g.wait += clamp(in.Dt, 0, .05)
 		if g.wait >= 1 {
 			in.Hit = true
@@ -233,17 +263,13 @@ func (g *Game) Step(in Input) {
 			g.Target.Y = clamp(in.Aim.Y, -6.8, -2)
 		}
 	}
-	if in.Hit {
-		switch g.Phase {
-		case "ready":
-			g.Phase = "live"
-			for i, p := range g.Players {
-				if p.I == g.Server {
-					g.strike(&g.Players[i], in.Shot)
-					break
-				}
-			}
-		case "live":
+	if g.Phase == "ready" {
+		g.serve(in)
+	} else if g.Phase == "live" {
+		if in.Jump {
+			g.Players[0].leap(in)
+		}
+		if in.Hit {
 			g.Press = swingWindow
 		}
 	}
@@ -255,7 +281,7 @@ func (g *Game) Step(in Input) {
 	}
 	b := g.Ball
 	p := g.Players[0]
-	g.CanSmash = g.Phase == "live" && b.Last >= 2 && b.Y > .12 && b.overhead() &&
-		math.Hypot(p.X-b.X, p.Y-b.Y) <= reach && rules.Contact(b.Shots, 0, g.Receiver, b.Bounced, p.Clear) == ""
+	g.CanSmash = g.Phase == "live" && b.Last >= 2 && b.paddleFault(&p) == "" && b.overhead() &&
+		math.Hypot(p.X-b.X, p.Y-b.Y) <= reach && rules.Contact(b.Shots, 0, g.Receiver, b.Bounced, p.Clear && !g.touchingKitchen(&p)) == ""
 	g.CanHit = g.Phase == "live" && g.reachable(p, in)
 }
