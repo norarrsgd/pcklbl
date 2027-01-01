@@ -3,7 +3,7 @@ import type { Frame, Point } from '../game/engine'
 import type { Profile } from '../game/storage'
 import { unproject } from './projection.ts'
 
-export function controls(canvas: HTMLCanvasElement, dialog: HTMLDialogElement, pause: () => void, target: () => Point) {
+export function controls(canvas: HTMLCanvasElement, dialog: HTMLDialogElement, pause: () => void, target: () => Point, pointAt: (x: number, y: number) => Point | undefined = unproject) {
   const keys = new Set<string>()
   const assist = document.querySelector<HTMLInputElement>('#assist')!
   const panel = document.querySelector<HTMLDialogElement>('#comic')!
@@ -56,11 +56,11 @@ export function controls(canvas: HTMLCanvasElement, dialog: HTMLDialogElement, p
 
   function point(e: PointerEvent) {
     const rect = canvas.getBoundingClientRect()
-    const { X, Y } = unproject(
+    const mapped = pointAt(
       (e.clientX - rect.left - canvas.clientLeft) * canvas.width / canvas.clientWidth,
       (e.clientY - rect.top - canvas.clientTop) * canvas.height / canvas.clientHeight
     )
-    aim = Y < -.4 ? { X, Y: Math.max(-25, Y) } : undefined
+    aim = mapped && mapped.Y < -.4 ? { X: mapped.X, Y: Math.max(-25, mapped.Y) } : undefined
   }
   canvas.onpointermove = e => { if (e.pointerType === 'mouse') point(e) }
   canvas.onpointerdown = e => { point(e); hit = true }

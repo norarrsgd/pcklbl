@@ -1,7 +1,9 @@
-import { courtWidth, courtHeight } from '../components/projection'
+import { courtWidth, courtHeight, unproject } from '../components/projection'
 import Phaser from 'phaser'
 import { controls } from '../components/controls'
 import { court } from '../components/court'
+import { chooseGraphics } from '../components/graphics'
+import { court3d } from '../components/three/court'
 import { scoreboard } from '../components/scoreboard'
 import { showCareer } from './career'
 import { storyBook, showComic } from './story'
@@ -21,7 +23,11 @@ export async function play() {
   const comic = document.querySelector<HTMLDialogElement>('#comic')!
   let frame = step({ Start: true })
 
-  const input = controls(canvas, dialog, pause, () => frame.Target)
+  let graphics: ReturnType<typeof chooseGraphics> | undefined
+  const toggle = document.querySelector<HTMLInputElement>('#graphics3d')!
+  const graphicsStatus = document.getElementById('graphicsStatus')!
+  const input = controls(canvas, dialog, pause, () => frame.Target, (x,y) => graphics ? graphics.aim(x,y) : unproject(x,y))
+  toggle.onchange = () => { graphics?.select(toggle.checked); graphics?.draw(frame) }
   let autoHit = input.read().AutoHit
   async function persist(result?: typeof frame, choice?: string) {
     const target = player
@@ -88,12 +94,19 @@ export async function play() {
   window.addEventListener('blur', () => { if (!menu.visible && !dialog.open && (frame.Phase === 'live' || frame.Released)) pause() })
 
   class Park extends Phaser.Scene {
-    private draw!: ReturnType<typeof court>
     create() {
       const texture = this.textures.createCanvas('court', courtWidth, courtHeight)!
-      this.draw = court(texture.canvas)
+      const draw2d = court(texture.canvas)
       this.add.image(0, 0, 'court').setOrigin(0)
-      this.draw(frame)
+      graphics = chooseGraphics(draw2d, () => court3d(canvas), mode => {
+        canvas.parentElement!.dataset.renderer = mode === '3d' ? '3d' : '2d'
+        toggle.checked = mode === '3d'
+        toggle.disabled = mode === 'unavailable'
+        graphicsStatus.textContent = mode === 'unavailable' ? '3D unavailable · using 2D' : ''
+      })
+      graphics.select(toggle.checked)
+      graphics.draw(frame)
+      this.events.once('shutdown', () => { graphics?.dispose(); graphics = undefined })
     }
     update(_time: number, delta: number) {
       if (menu.visible || dialog.open || comic.open || frame.Phase === 'over') return
@@ -105,7 +118,7 @@ export async function play() {
       if (frame.Phase === 'ready' && previous.Phase !== 'ready') input.reset()
       if (autoHit !== command.AutoHit || frame.CanSmash !== previous.CanSmash || frame.Message !== previous.Message || previous.ServeReady !== frame.ServeReady || previous.Released !== frame.Released || previous.DropServe !== frame.DropServe || previous.Phase !== frame.Phase) scoreboard(frame, command.AutoHit)
       autoHit = command.AutoHit
-      this.draw(frame)
+      graphics?.draw(frame, delta / 1000)
       if (frame.Story && frame.Phase === 'between' && previous.Phase !== 'between' &&
           frame.Score[0] + frame.Score[1] === 5 && previous.Score[0] + previous.Score[1] < 5) {
         input.reset()
