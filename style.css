@@ -20,6 +20,10 @@ em{background:#ff633b;width:12px;height:12px;border-radius:50%}
 small{letter-spacing:0;color:#466568}
 .field{position:relative}
 canvas{display:block;width:100%!important;height:auto!important;border:2px solid;border-radius:20px;touch-action:none;cursor:crosshair}
+canvas.court-underlay{opacity:0}
+canvas.court3d{position:absolute;inset:0;pointer-events:none;width:100%!important;height:100%!important}
+.field #pause,.field #movePad{z-index:2}
+#graphicsStatus{flex-basis:100%} #graphicsStatus:empty{display:none}
 #pause{position:absolute;right:3%;top:3%;background:#fffdf0;color:#132f33}
 #message{text-align:center;padding:8px 0;font-weight:700;min-height:40px}
 aside{width:clamp(220px,22vw,320px)}

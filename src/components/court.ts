@@ -129,7 +129,7 @@ export function court(canvas: HTMLCanvasElement) {
     ctx.restore()
   }
   background()
-  return function draw(m: Frame) {
+  function draw(m: Frame) {
     now = performance.now()
     const { Players: players, Ball: ball, Phase: phase } = m
     ctx.drawImage(park, 0, 0)
@@ -192,4 +192,5 @@ export function court(canvas: HTMLCanvasElement) {
     burst()
     if (over) banner(m)
   }
+  return Object.assign(draw,{dispose(){park.width=0;park.height=0;effects.length=0;trail.length=0}})
 }

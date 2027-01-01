@@ -6,14 +6,16 @@
     "wasm": "mkdir -p generated && cp $(go env GOROOT)/lib/wasm/wasm_exec.js generated/ && GOOS=js GOARCH=wasm go build -ldflags='-s -w' -o generated/game.wasm ./cmd/browser",
     "dev": "npm run wasm && vite --host localhost --port 5188 --strictPort",
     "build": "npm run wasm && tsc --noEmit && vite build && node bundle.mjs",
-    "test": "go test ./... && npm run build && node smoke.mjs",
+    "test": "go test ./... && npm run build && node smoke.mjs && node graphics-smoke.mjs",
     "start": "go run ./cmd/server",
     "container": "npm run build && GOOS=linux CGO_ENABLED=0 go build -o generated/server ./cmd/server"
   },
   "dependencies": {
-    "phaser": "^4.3.0"
+    "phaser": "^4.3.0",
+    "three": "0.188.0"
   },
   "devDependencies": {
+    "@types/three": "0.188.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
   }

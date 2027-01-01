@@ -1,6 +1,6 @@
 # pcklbl
 
-Single-player pickleball for a trusted home network. Phaser and Go WebAssembly run every rally in the browser. The Go server serves the game and saves family profiles to SQLite. There are no accounts or passwords. Anyone who can reach the server can play as any profile and reset rankings.
+Single-player pickleball for a trusted home network. Phaser and Go WebAssembly run every rally in the browser. Three.js renders the same match state as an original real-time 3D court. The Go server serves the game and saves family profiles to SQLite. There are no accounts or passwords. Anyone who can reach the server can play as any profile and reset rankings.
 
 ## Play
 
@@ -12,6 +12,10 @@ npm start
 ```
 
 Open http://localhost:8080 or use the host's LAN address from another device. Select or create a player, then choose ranked singles, ranked doubles, practice or Story Mode. Esc opens the pause menu. A paused match stays in the current tab until you reload, change players or start another match.
+
+### Graphics
+
+3D graphics start enabled on WebGL2-capable browsers. The `3D graphics` option switches to the original 2D court without restarting the match. Unsupported or lost WebGL contexts fall back to 2D. The 3D camera and pointer picking share one projection, and the athletes use the engine’s foot, jump and contact coordinates. No remote art or model downloads are required, including when playing the single-file offline build.
 
 ### Road to Pro
 
@@ -90,7 +94,7 @@ Wait until the whole ball crosses the net before swinging. A follow-through can 
 
 Run `npm ci` on a fresh checkout to install the locked frontend dependencies. With the Go server running on port 8080, use `npm run dev` for Vite at http://localhost:5188. Vite proxies API calls to Go. The native server accepts `ADDR` and `DATA_DIR` overrides.
 
-Run `npm test` for Go tests, the TypeScript build and CLI smoke tests. To exercise a running disposable server, run `node hosted-smoke.mjs http://127.0.0.1:8080`. This creates a test profile, plays WASM matches and submits controlled results to exercise every story unlock.
+Run `npm test` for Go tests, the TypeScript build, CLI smoke tests and 3D frame, camera, rig and fallback contracts. To exercise a running disposable server, run `node hosted-smoke.mjs http://127.0.0.1:8080`. This creates a test profile, plays WASM matches and submits controlled results to exercise every story unlock.
 
 ## Limitations
 
