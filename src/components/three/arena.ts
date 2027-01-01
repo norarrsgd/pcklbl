@@ -1,4 +1,5 @@
 import { BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight, Float32BufferAttribute, Group, HemisphereLight, InstancedMesh, LineBasicMaterial, LineSegments, Mesh, MeshStandardMaterial, MeshBasicMaterial, Object3D, PlaneGeometry, RepeatWrapping, Scene, SphereGeometry, SRGBColorSpace } from 'three'
+import { batchStatic } from './batch.ts'
 
 const matte = (color: string, roughness = .86) => new MeshStandardMaterial({ color, roughness })
 const unit = new BoxGeometry(1, 1, 1)
@@ -57,11 +58,15 @@ function stands(parent: Object3D) {
       const x=(col-(columns-1)/2)*.96 + (random()-.5)*.12
       const occupied=Math.abs(x%14.7)>1.05 && random()>.035
       const s=occupied?.95+random()*.30:0
-      temp.scale.set(s,s,s);temp.rotation.set(0,(random()-.5)*.65,0);temp.position.set(x,h+.60,z-.12);temp.updateMatrix()
-      bodies.setMatrixAt(index,temp.matrix);bodies.setColorAt(index,color.set(shirts[Math.floor(random()*shirts.length)]))
-      temp.position.y=h+1.13*s;temp.updateMatrix();heads.setMatrixAt(index,temp.matrix);heads.setColorAt(index,color.set(skins[Math.floor(random()*skins.length)]));index++
+      const rotation=(random()-.5)*.65, shirt=shirts[Math.floor(random()*shirts.length)], skin=skins[Math.floor(random()*skins.length)]
+      if(!occupied)continue
+      temp.scale.set(s,s,s);temp.rotation.set(0,rotation,0);temp.position.set(x,h+.60,z-.12);temp.updateMatrix()
+      bodies.setMatrixAt(index,temp.matrix);bodies.setColorAt(index,color.set(shirt))
+      temp.position.y=h+1.13*s;temp.updateMatrix();heads.setMatrixAt(index,temp.matrix);heads.setColorAt(index,color.set(skin));index++
     }
   }
+  bodies.count=heads.count=index
+  bodies.computeBoundingSphere();heads.computeBoundingSphere()
   parent.add(bodies,heads)
   // Side walls are outside the playing envelope, retaining side-line recovery space.
   for(const sign of [-1,1]) {
@@ -96,6 +101,7 @@ export function arena(scene: Scene) {
   sun.shadow.mapSize.set(1024,1024); sun.shadow.camera.left=-24;sun.shadow.camera.right=24;sun.shadow.camera.top=34;sun.shadow.camera.bottom=-34;sun.shadow.camera.near=1;sun.shadow.camera.far=100
   sun.shadow.bias=-.0003;sun.shadow.normalBias=.035
   scene.add(sun);scene.add(new DirectionalLight('#9ad7f5',.65).translateX(20))
+  batchStatic(root)
   return { root, playingSurface, kitchenSurface, apronSurface }
 }
 

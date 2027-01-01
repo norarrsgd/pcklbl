@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
-import { camera, projectToScreen, groundAt } from './src/components/three/space.ts'
+import { camera, groundAt } from './src/components/three/space.ts'
 import { pose } from './src/components/three/pose.ts'
+import { Vector3 } from 'three'
+function projectToScreen(view,x,y,z){const p=new Vector3(x,y,z).project(view);return{x:(p.x+1)*640,y:(1-p.y)*540}}
 const cam = camera()
 for (const X of [-10, 0, 10]) for (const Y of [-25, -22, -7, 0, 7, 22, 25]) {
   const p = projectToScreen(cam, X, 0, Y)
@@ -21,7 +23,7 @@ for (const sign of [1,-1]) for (const swing of [0,.25,.12,.01]) for (const heigh
 }
 console.log('Graphics coordinate and pose contract passed')
 
-const { Scene, Box3, Vector3 } = await import('three')
+const { Scene, Box3 } = await import('three')
 const { arena } = await import('./src/components/three/arena.ts')
 const { athlete } = await import('./src/components/three/athlete.ts')
 const scene = new Scene(); const court = arena(scene)
@@ -53,10 +55,10 @@ const { readFileSync } = await import('node:fs')
 const markup=readFileSync('index.html','utf8')
 assert.match(markup,/id="graphics3d"/,'user can switch the rendering mode independently of gameplay')
 const { chooseGraphics } = await import('./src/components/graphics.ts')
-const draws=[];const changes=[];let created=0, lost
-const mode=chooseGraphics(f=>draws.push(['2d',f]),()=>{created++;return {draw:f=>draws.push(['3d',f]),aim:()=>({X:7,Y:-12}),show(){},hide(){},dispose(){},setLost(callback){lost=callback}}},(name)=>changes.push(name))
+const draws=[];const changes=[];let created=0, disposed=0, lost
+const mode=chooseGraphics(f=>draws.push(['2d',f]),()=>{created++;return {draw:f=>draws.push(['3d',f]),aim:()=>({X:7,Y:-12}),show(){},dispose(){disposed++},setLost(callback){lost=callback}}},(name)=>changes.push(name))
 mode.draw(sample);assert.equal(draws.at(-1)[0],'2d'); mode.select(true);mode.draw(sample);assert.equal(draws.at(-1)[0],'3d');assert.deepEqual(mode.aim(400,300),{X:7,Y:-12})
-mode.select(false);mode.draw(sample);assert.equal(draws.at(-1)[0],'2d');mode.select(true);assert.equal(created,1);mode.draw(sample);assert.equal(draws.at(-1)[0],'3d');lost();assert.equal(draws.at(-1)[0],'2d','context loss redraws the last frame even while paused');mode.draw(sample);assert.equal(draws.at(-1)[0],'2d');assert.equal(changes.at(-1),'unavailable')
+mode.select(false);assert.equal(disposed,1,'inactive WebGL view must release resources');mode.draw(sample);assert.equal(draws.at(-1)[0],'2d');mode.select(true);assert.equal(created,2);mode.draw(sample);assert.equal(draws.at(-1)[0],'3d');lost();assert.equal(draws.at(-1)[0],'2d','context loss redraws the last frame even while paused');mode.draw(sample);assert.equal(draws.at(-1)[0],'2d');assert.equal(changes.at(-1),'unavailable')
 const failing=chooseGraphics(f=>draws.push(['fallback',f]),()=>{throw Error('no context')},name=>changes.push(name));failing.select(true);failing.draw(sample);assert.equal(draws.at(-1)[0],'fallback');assert.equal(changes.at(-1),'unavailable')
 console.log('Mode switch and WebGL fallback contract passed')
 
@@ -81,3 +83,24 @@ const pick=projectToScreen(cam, -5,0,-17)
 inputCanvas.onpointerdown({clientX:22+pick.x/2,clientY:32+pick.y/2})
 const command=input.read();assert.ok(command.Hit && command.Aim&&Math.hypot(command.Aim.X+5,command.Aim.Y+17)<1e-6)
 console.log('3D pointer aim uses the authoritative court coordinates at scaled CSS size')
+
+const {BoxGeometry,Mesh,MeshStandardMaterial,Group,InstancedMesh,Matrix4,Color}=await import('three')
+const {batchStatic,batchAthletes}=await import('./src/components/three/batch.ts')
+const parent=new Group(), geometry=new BoxGeometry(), shared=new MeshStandardMaterial({color:'#aabbcc'})
+const aa=new Mesh(geometry,shared),bb=new Mesh(geometry,shared);aa.position.set(1,2,3);bb.position.set(4,5,6);aa.castShadow=bb.castShadow=true;parent.add(aa,bb)
+batchStatic(parent);assert.equal(parent.children.length,1);const batch=parent.children[0];assert.ok(batch instanceof InstancedMesh&&batch.count===2&&batch.castShadow);const matrix=new Matrix4();batch.getMatrixAt(0,matrix);assert.deepEqual(matrix.elements.slice(12,15),[1,2,3]);batch.getMatrixAt(1,matrix);assert.deepEqual(matrix.elements.slice(12,15),[4,5,6])
+const testScene=new Scene(),first=new Group(),second=new Group();testScene.add(first,second);const red=new Mesh(geometry,new MeshStandardMaterial({color:'#ff0000',roughness:.78}));const blue=new Mesh(geometry,new MeshStandardMaterial({color:'#0000ff',roughness:.78}));first.add(red);second.add(blue);red.position.set(7,8,9);blue.position.set(10,11,12);const rigBatch=batchAthletes(testScene,[first,second]);rigBatch();assert.equal(testScene.children.length,1);const dynamic=testScene.children[0];assert.equal(dynamic.count,2);const tint=new Color();dynamic.getColorAt(0,tint);assert.equal(tint.getHexString(),'ff0000');dynamic.getColorAt(1,tint);assert.equal(tint.getHexString(),'0000ff');dynamic.getMatrixAt(1,matrix);assert.deepEqual(matrix.elements.slice(12,15),[10,11,12]);first.visible=false;blue.position.x=14;blue.material.color.set('#00ff00');rigBatch();assert.equal(dynamic.count,1);dynamic.getColorAt(0,tint);assert.equal(tint.getHexString(),'00ff00');dynamic.getMatrixAt(0,matrix);assert.deepEqual(matrix.elements.slice(12,15),[14,11,12]);console.log('Batching preserves geometry, transforms, colors and singles/doubles visibility')
+const {createPose}=await import('./src/components/three/pose.ts');const buffer=createPose();const original=pose(player);const firstResult=pose(player,0,undefined,buffer);assert.equal(firstResult,buffer);assert.deepEqual(firstResult.feet.map(v=>v.toArray()),original.feet.map(v=>v.toArray()));const priorBat=buffer.bat;const next=pose({...player,Sign:-1,Swing:.12},.2,{X:0,Y:-3,Z:3},buffer);assert.equal(next,buffer);assert.equal(next.bat,priorBat);const expected=pose({...player,Sign:-1,Swing:.12},.2,{X:0,Y:-3,Z:3});assert.deepEqual(next.bat.toArray(),expected.bat.toArray());console.log('Pose buffer reused across frames')
+const crowd=court.root.children.filter(o=>o.isInstancedMesh&&o.instanceColor&&o.instanceMatrix.count===462)
+assert.equal(crowd.length,2,'crowd body and head batches exist')
+assert.ok(crowd.every(c=>c.count>300&&c.count<462),'empty seats submit no degenerate instances')
+assert.equal(crowd[0].count,crowd[1].count)
+console.log('Empty crowd seats excluded from draw submission')
+const {court:canvasCourt}=await import('./src/components/court.ts')
+const fakeCtx=new Proxy({}, {get:(_,key)=>(...args)=>key==='createLinearGradient'?{addColorStop(){}}:undefined})
+const parkCanvas={width:0,height:0,getContext:()=>fakeCtx}
+globalThis.document={createElement:()=>parkCanvas}
+const fallback2d=canvasCourt({getContext:()=>fakeCtx})
+assert.equal(parkCanvas.width,1280);assert.equal(parkCanvas.height,1080)
+fallback2d.dispose();assert.equal(parkCanvas.width,0);assert.equal(parkCanvas.height,0)
+console.log('Inactive 2D static canvas releases its backing store')

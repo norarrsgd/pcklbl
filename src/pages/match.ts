@@ -95,10 +95,26 @@ export async function play() {
 
   class Park extends Phaser.Scene {
     create() {
-      const texture = this.textures.createCanvas('court', courtWidth, courtHeight)!
-      const draw2d = court(texture.canvas)
-      this.add.image(0, 0, 'court').setOrigin(0)
-      graphics = chooseGraphics(draw2d, () => court3d(canvas), mode => {
+      // The 2D texture and cached court background are allocated only when
+      // actually drawing 2D. Removing the Phaser texture also resets its pooled
+      // canvas backing store; the original input surface remains in place.
+      let draw2d: ReturnType<typeof court> | undefined
+      let courtImage: Phaser.GameObjects.Image | undefined
+      const release2d=()=>{
+        draw2d?.dispose();draw2d=undefined
+        courtImage?.destroy();courtImage=undefined
+        if(this.textures.exists('court'))this.textures.remove('court')
+      }
+      const fallback=(state: typeof frame)=>{
+        if(!draw2d){
+          const texture=this.textures.createCanvas('court',courtWidth,courtHeight)!
+          draw2d=court(texture.canvas)
+          courtImage=this.add.image(0,0,'court').setOrigin(0)
+        }
+        draw2d(state)
+      }
+      graphics = chooseGraphics(fallback, () => court3d(canvas), mode => {
+        if(mode==='3d')release2d()
         canvas.parentElement!.dataset.renderer = mode === '3d' ? '3d' : '2d'
         toggle.checked = mode === '3d'
         toggle.disabled = mode === 'unavailable'
@@ -106,7 +122,7 @@ export async function play() {
       })
       graphics.select(toggle.checked)
       graphics.draw(frame)
-      this.events.once('shutdown', () => { graphics?.dispose(); graphics = undefined })
+      this.events.once('shutdown', () => { graphics?.dispose(); graphics = undefined;release2d() })
     }
     update(_time: number, delta: number) {
       if (menu.visible || dialog.open || comic.open || frame.Phase === 'over') return
